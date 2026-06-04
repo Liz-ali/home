@@ -10,6 +10,7 @@
 6. [性能优化](#6-性能优化)
 7. [维护计划](#7-维护计划)
 8. [紧急响应](#8-紧急响应)
+9. [更新日志](#9-更新日志)
 
 ---
 
@@ -50,6 +51,12 @@ curl http://localhost:8545 \
   -d '{"jsonrpc":"2.0","method":"eth_getBalance","params":["0x合约地址","latest"],"id":1}'
 ```
 
+### 1.4 监控仪表盘
+
+- **Grafana 地址**: http://monitor.guyun.com:3000
+- **用户名**: admin
+- **密码**: 运维团队内部共享
+
 ---
 
 ## 2. 日志管理
@@ -67,7 +74,7 @@ curl http://localhost:8545 \
 
 ```json
 {
-  "timestamp": "2024-01-15T10:30:00Z",
+  "timestamp": "2026-06-04T10:30:00Z",
   "level": "INFO",
   "service": "frontend",
   "component": "web3",
@@ -75,7 +82,8 @@ curl http://localhost:8545 \
   "txHash": "0xabc123...",
   "blockNumber": 12345678,
   "gasUsed": 21000,
-  "error": null
+  "error": null,
+  "userId": "0x..."
 }
 ```
 
@@ -90,6 +98,9 @@ grep "0xabc123" /var/log/guyun/frontend/*.log
 
 # 实时监控日志
 tail -f /var/log/guyun/frontend/app.log
+
+# 使用 ELK 查询
+# 访问: http://elk.guyun.com:5601
 ```
 
 ---
@@ -100,9 +111,9 @@ tail -f /var/log/guyun/frontend/app.log
 
 | 数据类型 | 备份频率 | 备份方式 | 存储位置 |
 |----------|----------|----------|----------|
-| 合约代码 | 每次部署前 | Git 版本控制 | GitHub/GitLab |
+| 合约代码 | 每次部署前 | Git 版本控制 | Gitee |
 | 合约部署地址 | 每次部署后 | 配置文件 | 加密存储 |
-| 前端代码 | 每次发布 | Git 版本控制 | GitHub/GitLab |
+| 前端代码 | 每次发布 | Git 版本控制 | Gitee |
 | 服务器配置 | 每周 | 脚本备份 | 异地存储 |
 
 ### 3.2 备份脚本示例
@@ -114,6 +125,10 @@ tail -f /var/log/guyun/frontend/app.log
 DATE=$(date +%Y%m%d_%H%M%S)
 BACKUP_DIR="/backup"
 PROJECT_DIR="/var/www/guyun-platform"
+REMOTE_BACKUP="backup@guyun-backup:/backup"
+
+# 创建备份目录
+mkdir -p "${BACKUP_DIR}"
 
 # 备份合约代码
 tar -czf "${BACKUP_DIR}/contracts_${DATE}.tar.gz" \
@@ -126,16 +141,23 @@ tar -czf "${BACKUP_DIR}/frontend_${DATE}.tar.gz" \
     "${PROJECT_DIR}/frontend/src" \
     "${PROJECT_DIR}/frontend/package.json"
 
-# 清理7天前的备份
+# 备份部署地址
+cp "${PROJECT_DIR}/frontend/src/utils/web3.js" \
+   "${BACKUP_DIR}/web3_config_${DATE}.js"
+
+# 同步到异地存储
+rsync -avz "${BACKUP_DIR}/" "${REMOTE_BACKUP}/"
+
+# 清理7天前的本地备份
 find "${BACKUP_DIR}" -type f -mtime +7 -delete
 
-echo "Backup completed: ${DATE}"
+echo "Backup completed: ${DATE}" | mail -s "备份完成" ops@guyun.com
 ```
 
 ### 3.3 恢复流程
 
 ```
-故障发生 → 确认备份完整性 → 停止服务 → 恢复备份 → 验证恢复 → 启动服务
+故障发生 → 确认备份完整性 → 停止服务 → 恢复备份 → 验证恢复 → 启动服务 → 通知用户
 ```
 
 ---
@@ -146,10 +168,11 @@ echo "Backup completed: ${DATE}"
 
 | 资源 | 访问级别 | 认证方式 |
 |------|----------|----------|
-| 服务器 SSH | 管理员 | 密钥认证 |
+| 服务器 SSH | 管理员 | 密钥认证 + IP白名单 |
 | 数据库 | 内部 | IP白名单 + 密码 |
 | 合约部署 | 成员A | 多重签名 |
 | 管理后台 | Owner | 钱包认证 |
+| 监控系统 | 运维团队 | 用户名密码 + IP白名单 |
 
 ### 4.2 密钥管理
 
@@ -171,7 +194,21 @@ npm audit
 
 # 检查前端安全
 npm audit --prefix frontend
+
+# 检查服务器安全
+sudo apt update && sudo apt upgrade -y
+
+# 安全扫描
+nmap -sV localhost
 ```
+
+### 4.4 安全基线
+
+- 禁用 root 远程登录
+- 启用防火墙（UFW/iptables）
+- 定期更新系统
+- 使用 HTTPS 加密传输
+- 实施最小权限原则
 
 ---
 
@@ -185,11 +222,12 @@ npm audit --prefix frontend
 | 钱包连接失败 | 区块链节点离线 | 检查 Hardhat 节点 |
 | 交易失败 | Gas 不足或合约错误 | 检查交易日志 |
 | 页面响应慢 | 网络延迟或资源瓶颈 | 检查服务器资源 |
+| 合约调用失败 | 合约地址错误 | 验证合约地址配置 |
 
 ### 5.2 排查流程
 
 ```
-用户报告问题 → 确认问题范围 → 收集日志 → 定位根因 → 实施修复 → 验证修复 → 记录文档
+用户报告问题 → 确认问题范围 → 收集日志 → 定位根因 → 实施修复 → 验证修复 → 记录文档 → 通知用户
 ```
 
 ### 5.3 常用命令
@@ -205,10 +243,16 @@ ps aux | grep nginx
 
 # 检查端口
 netstat -tlnp | grep 8545
-netstat -tlnp | grep 5174
+netstat -tlnp | grep 5173
 
 # 检查区块链连接
 curl -s http://localhost:8545 | head -10
+
+# 检查磁盘空间
+df -h
+
+# 检查内存使用
+free -h
 ```
 
 ---
@@ -219,18 +263,20 @@ curl -s http://localhost:8545 | head -10
 
 | 优化项 | 措施 | 预期效果 |
 |--------|------|----------|
-| 代码压缩 | Vite 构建压缩 | 减少包体积 |
-| 图片优化 | WebP 格式 + CDN | 加速加载 |
+| 代码压缩 | Vite 构建压缩 | 减少包体积 60% |
+| 图片优化 | WebP 格式 + CDN | 加速加载 40% |
 | 缓存策略 | HTTP 缓存头 | 减少重复请求 |
-| 懒加载 | React.lazy + Suspense | 首屏加速 |
+| 懒加载 | React.lazy + Suspense | 首屏加速 30% |
+| 代码分割 | Vite 代码分割 | 按需加载 |
 
 ### 6.2 合约优化
 
 | 优化项 | 措施 | 预期效果 |
 |--------|------|----------|
-| Gas 优化 | 减少存储操作 | 降低交易成本 |
+| Gas 优化 | 减少存储操作 | 降低交易成本 50% |
 | 批量操作 | 合并多次调用 | 减少交易次数 |
 | 事件优化 | 减少不必要事件 | 降低 Gas 消耗 |
+| 代理模式 | 使用代理合约 | 支持升级 |
 
 ### 6.3 服务器优化
 
@@ -242,7 +288,12 @@ echo "* hard nofile 65535" >> /etc/security/limits.conf
 # 优化 TCP 连接
 echo "net.ipv4.tcp_tw_reuse = 1" >> /etc/sysctl.conf
 echo "net.ipv4.tcp_fin_timeout = 30" >> /etc/sysctl.conf
+echo "net.core.somaxconn = 4096" >> /etc/sysctl.conf
 sysctl -p
+
+# 优化 Nginx 配置
+echo "worker_processes auto;" > /etc/nginx/nginx.conf
+echo "worker_connections 1024;" >> /etc/nginx/nginx.conf
 ```
 
 ---
@@ -257,6 +308,7 @@ sysctl -p
 | 备份验证 | 每周 | 运维团队 |
 | 安全扫描 | 每周 | 运维团队 |
 | 性能监控 | 每日 | 运维团队 |
+| 节点状态检查 | 每小时 | 自动化脚本 |
 
 ### 7.2 定期维护
 
@@ -266,6 +318,7 @@ sysctl -p
 | 合约审计 | 季度 | 成员A |
 | 服务器维护 | 季度 | 运维团队 |
 | 容灾演练 | 半年 | 运维团队 |
+| 安全评估 | 年度 | 第三方安全公司 |
 
 ### 7.3 维护窗口
 
@@ -302,7 +355,32 @@ sysctl -p
 | 成员C | dev-c@guyun.com | 工作日 |
 | 紧急热线 | +86-xxx-xxxxxxx | 7x24 |
 
+### 8.4 故障通知模板
+
+```
+【古韵平台 - 故障通知】
+
+时间：YYYY-MM-DD HH:MM:SS
+级别：P0/P1/P2/P3
+影响范围：前端/后端/合约/全部
+描述：故障详细描述
+状态：处理中/已恢复
+预计恢复时间：YYYY-MM-DD HH:MM:SS
+责任人：XXX
+联系方式：XXX
+```
+
 ---
 
-**文档版本**：v1.0  
+## 9. 更新日志
+
+| 版本 | 日期 | 更新内容 |
+|------|------|----------|
+| v1.0 | 2026-06-04 | 初始版本，包含完整运维流程 |
+| v1.1 | 2026-06-05 | 添加监控仪表盘信息 |
+| v1.2 | 2026-06-06 | 更新安全策略和故障通知模板 |
+
+---
+
+**文档版本**：v1.2  
 **更新日期**：2026年6月

@@ -9,6 +9,7 @@
 5. [生产环境部署](#5-生产环境部署)
 6. [配置说明](#6-配置说明)
 7. [常见问题](#7-常见问题)
+8. [更新日志](#8-更新日志)
 
 ---
 
@@ -20,25 +21,25 @@
 |------|------|
 | 操作系统 | Windows 10+/macOS 10.15+/Linux |
 | CPU | 双核以上 |
-| 内存 | 4GB 以上 |
-| 硬盘 | 至少 10GB 可用空间 |
+| 内存 | 8GB 以上 |
+| 硬盘 | 至少 20GB 可用空间 |
 
 ### 1.2 软件依赖
 
 | 软件 | 版本 | 用途 |
 |------|------|------|
-| Node.js | >= 18.0.0 | 运行时环境 |
-| npm | >= 9.0.0 | 包管理器 |
-| Git | >= 2.20.0 | 版本控制 |
-| MetaMask | >= 10.0.0 | 浏览器钱包（可选） |
+| Node.js | >= 18.18.0 | 运行时环境 |
+| npm | >= 9.8.1 | 包管理器 |
+| Git | >= 2.42.0 | 版本控制 |
+| Hardhat | ^2.20.0 | 区块链开发框架 |
 
 ### 1.3 区块链环境
 
-| 环境 | 说明 |
-|------|------|
-| Hardhat Node | 本地测试节点（开发环境） |
-| Goerli/Sepolia | 以太坊测试网（测试环境） |
-| Ethereum Mainnet | 以太坊主网（生产环境） |
+| 环境 | 网络ID | RPC URL |
+|------|--------|---------|
+| Hardhat Node | 31337 | http://localhost:8545 |
+| Sepolia 测试网 | 11155111 | https://sepolia.infura.io/v3/ |
+| Ethereum 主网 | 1 | https://mainnet.infura.io/v3/ |
 
 ---
 
@@ -47,9 +48,9 @@
 ### 2.1 克隆项目
 
 ```bash
-# 克隆仓库
-git clone <repository-url>
-cd guyun-platform
+# 克隆仓库（SSH方式）
+git clone git@gitee.com:yjxs99/home.git
+cd home
 
 # 查看项目结构
 ls -la
@@ -61,7 +62,7 @@ ls -la
 # 安装项目依赖
 npm install
 
-# 检查安装是否成功
+# 验证安装
 npm list --depth=0
 ```
 
@@ -96,6 +97,7 @@ npx hardhat node
 # Accounts
 # ========
 # Account #0: 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 (10000 ETH)
+# Account #1: 0x70997970C51812dc3A010C7d01b50e0d17dc79C8 (10000 ETH)
 # ...
 ```
 
@@ -112,7 +114,7 @@ npm run deploy
 # TokenFactory deployed to: 0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
 # 
 # === 合约部署完成 ===
-# 请更新 frontend/src/utils/web3.js 中的合约地址
+# 合约地址已自动写入 frontend/src/utils/web3.js
 ```
 
 ### 3.3 启动前端开发服务器
@@ -127,15 +129,25 @@ cd frontend
 npm run dev
 
 # 预期输出：
-# VITE v5.4.21  ready in 300 ms
+# VITE v6.5.0  ready in 400 ms
 # 
-#  ➜  Local:   http://localhost:5174/
+#  ➜  Local:   http://localhost:5173/
 #  ➜  Network: use --host to expose
 ```
 
 ### 3.4 访问应用
 
-打开浏览器访问：http://localhost:5174/
+打开浏览器访问：http://localhost:5173/
+
+### 3.5 连接钱包
+
+1. 安装 MetaMask 浏览器插件
+2. 添加本地网络：
+   - 网络名称：Hardhat
+   - RPC URL：http://localhost:8545
+   - 链ID：31337
+   - 符号：ETH
+3. 导入测试账户（使用 Hardhat 节点输出的私钥）
 
 ---
 
@@ -147,10 +159,12 @@ npm run dev
 
 ```javascript
 module.exports = {
+  solidity: "0.8.20",
   networks: {
     sepolia: {
       url: "https://sepolia.infura.io/v3/YOUR_INFURA_API_KEY",
-      accounts: ["YOUR_PRIVATE_KEY"]
+      accounts: ["YOUR_PRIVATE_KEY"],
+      chainId: 11155111
     }
   }
 };
@@ -206,15 +220,18 @@ server {
     root /var/www/guyun-platform;
     index index.html;
 
+    # Gzip 压缩
+    gzip on;
+    gzip_types text/html text/css application/javascript;
+
     location / {
-        try_files $uri $uri/ /index.html;
+        try_files \$uri \$uri/ /index.html;
     }
 
-    location /api {
-        proxy_pass http://localhost:8545;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
+    # 安全头
+    add_header X-Frame-Options "SAMEORIGIN";
+    add_header X-XSS-Protection "1; mode=block";
+    add_header X-Content-Type-Options "nosniff";
 }
 EOF
 
@@ -230,17 +247,27 @@ systemctl restart nginx
 ```dockerfile
 # Dockerfile
 FROM nginx:alpine
+
+# 复制构建产物
 COPY dist/ /usr/share/nginx/html/
+
+# 配置 Nginx
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
 EXPOSE 80
+
 CMD ["nginx", "-g", "daemon off;"]
 ```
 
 ```bash
 # 构建镜像
-docker build -t guyun-platform .
+docker build -t guyun-platform:latest .
 
 # 运行容器
-docker run -d -p 80:80 guyun-platform
+docker run -d -p 80:80 --name guyun-platform guyun-platform:latest
+
+# 查看日志
+docker logs -f guyun-platform
 ```
 
 ---
@@ -259,6 +286,7 @@ VITE_APP_VERSION=1.0.0
 # 区块链配置
 VITE_BLOCKCHAIN_URL=http://localhost:8545
 VITE_TOKEN_FACTORY_ADDRESS=0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
+VITE_TOKEN_LOGIC_ADDRESS=0x5FbDB2315678afecb367f032d93F642f64180aa3
 
 # 网络配置
 VITE_NETWORK_NAME=localhost
@@ -270,16 +298,18 @@ VITE_NETWORK_CHAIN_ID=31337
 `hardhat.config.js` 配置项：
 
 ```javascript
+require("@nomicfoundation/hardhat-toolbox");
+
 module.exports = {
-  solidity: "0.8.27",
+  solidity: "0.8.20",
   networks: {
     localhost: {
-      url: "http://localhost:8545",
+      url: "http://127.0.0.1:8545",
       chainId: 31337
     },
     sepolia: {
-      url: "https://sepolia.infura.io/v3/YOUR_API_KEY",
-      accounts: ["YOUR_PRIVATE_KEY"]
+      url: process.env.SEPOLIA_URL || "",
+      accounts: process.env.SEPOLIA_PRIVATE_KEY ? [process.env.SEPOLIA_PRIVATE_KEY] : []
     }
   },
   paths: {
@@ -299,9 +329,11 @@ module.exports = {
 **解决**：
 
 ```bash
-# 查找占用端口的进程
-lsof -ti:8545 | xargs kill -9  # macOS/Linux
-netstat -ano | findstr :8545    # Windows
+# macOS/Linux
+lsof -ti:8545 | xargs kill -9
+
+# Windows PowerShell
+Get-Process -Id (Get-NetTCPConnection -LocalPort 8545).OwningProcess | Stop-Process -Force
 ```
 
 ### 7.2 依赖安装失败
@@ -321,26 +353,34 @@ rm -rf node_modules package-lock.json
 npm install
 ```
 
-### 7.3 MetaMask 连接失败
+### 7.3 合约部署失败
+
+**问题**：`Error: insufficient funds for gas * price + value`
+
+**解决**：
+1. 检查账户余额是否充足
+2. 检查私钥是否正确
+3. 检查网络配置是否正确
+
+### 7.4 MetaMask 连接失败
 
 **问题**：无法连接钱包或账户不显示
 
 **解决**：
-
 1. 确保 MetaMask 已安装并解锁
 2. 确保网络设置正确（本地网络或测试网）
 3. 确保浏览器允许弹出窗口
 4. 尝试重新连接钱包
 
-### 7.4 合约部署失败
+---
 
-**问题**：`Error: insufficient funds for gas * price + value`
+## 8. 更新日志
 
-**解决**：
-
-1. 检查账户余额是否充足
-2. 检查私钥是否正确
-3. 检查网络配置是否正确
+| 版本 | 日期 | 更新内容 |
+|------|------|----------|
+| v1.0 | 2026-06-04 | 初始版本，包含完整部署流程 |
+| v1.1 | 2026-06-05 | 添加 Docker 部署方式 |
+| v1.2 | 2026-06-06 | 更新安全配置和环境变量说明 |
 
 ---
 
@@ -354,5 +394,5 @@ npm install
 
 ---
 
-**文档版本**：v1.0  
+**文档版本**：v1.2  
 **更新日期**：2026年6月
