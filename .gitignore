@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Cache
+.cache/
+artifacts/
+cache/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Hardhat
+artifacts/
+cache/
+typechain-types/
+
+# Frontend build
+frontend/dist/
+frontend/build/
+frontend/node_modules/
+
+# Coverage
+coverage/
+coverage.json
+
+# Misc
+*.swp
+*.swo
