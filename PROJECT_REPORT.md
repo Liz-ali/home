@@ -452,6 +452,13 @@ async function main() {
 
 张宇晨作为前端开发工程师，负责整个用户界面的设计与实现，具体实现的功能包括：
 
+#### (0) 品牌视觉设计
+- **玉佩Logo设计**：设计并实现红色玉佩造型Logo，包含"古韵"文字
+- **多层同心圆**：三层同心圆设计，模拟玉佩纹理
+- **发光效果**：添加红色渐变发光效果，增强视觉冲击力
+- **悬停动画**：实现Logo悬停时的缩放和旋转动画
+- **Header和Footer同步**：确保顶部导航和底部页脚的Logo样式一致
+
 #### (1) 首页展示功能
 - **横幅展示**：实现带有视频背景的首页横幅，展示平台品牌形象
 - **热门资产**：展示平台热门房产资产卡片列表
@@ -475,6 +482,11 @@ async function main() {
 - **赎回份额**：支持输入赎回数量，发起赎回交易
 - **交易确认**：显示交易详情，确认交易信息
 - **交易结果**：展示交易成功或失败的结果
+- **链上交易记录**：自动从区块链获取Transfer事件，展示完整的交易历史
+- **交易类型识别**：智能识别买入和赎回交易，使用不同颜色标识
+- **交易哈希展示**：显示完整交易哈希，支持悬停查看详情
+- **时间戳格式化**：将区块时间戳转换为可读的日期时间格式
+- **数量显示**：正确处理BigInt类型，显示准确的交易份额数量
 
 #### (5) 添加资产功能
 - **表单填写**：填写房产信息（地址、面积、估值、份额等）
@@ -702,9 +714,11 @@ body {
 
 #### (2) 钱包连接功能
 - **连接钱包**：调用MetaMask API连接钱包
-- **账户切换**：监听账户切换事件
-- **网络切换**：监听网络切换事件
-- **余额查询**：查询用户ETH余额
+- **账户切换**：监听账户切换事件，支持测试账户切换
+- **网络切换**：监听网络切换事件，自动重新初始化合约
+- **余额查询**：查询用户ETH余额，支持多账户余额显示
+- **测试账户系统**：内置20个测试账户，支持快速切换
+- **余额实时更新**：账户切换时自动更新余额显示
 
 #### (3) 数据获取功能
 - **获取所有房产**：从工厂合约获取所有房产合约地址列表
@@ -729,6 +743,10 @@ body {
 - **数据格式化**：格式化区块链数据用于前端展示
 - **错误处理**：统一的错误处理和异常捕获
 - **状态管理**：管理区块链交互状态
+- **链上交易记录获取**：从区块链获取Transfer事件，解析为可读的交易记录
+- **事件监听**：监听链上事件，实时更新交易历史
+- **BigInt处理**：正确处理Web3.js v4返回的BigInt类型数据
+- **区块时间戳获取**：从区块信息中获取准确的交易时间戳
 
 #### (7) 认购券系统集成
 - **获取认购券**：从localStorage读取游戏获得的认购券数量
@@ -800,7 +818,13 @@ const TOKEN_PROXY_ABI = [
     { inputs: [], name: 'share', outputs: [{ name: '', type: 'uint256' }], type: 'function', stateMutability: 'view' },
     { inputs: [{ name: '_to', type: 'address' }], name: 'buyShare', outputs: [], type: 'function', stateMutability: 'payable' },
     { inputs: [], name: 'withdraw', outputs: [], type: 'function', stateMutability: 'nonpayable' },
+    { inputs: [{ name: '_owner', type: 'address' }], name: 'balanceOf', outputs: [{ name: '', type: 'uint256' }], type: 'function', stateMutability: 'view' },
     { inputs: [{ name: '_to', type: 'address' }, { name: '_value', type: 'uint256' }], name: 'transfer', outputs: [{ name: '', type: 'bool' }], type: 'function', stateMutability: 'nonpayable' },
+    { anonymous: false, inputs: [
+        { indexed: true, name: 'from', type: 'address' },
+        { indexed: true, name: 'to', type: 'address' },
+        { indexed: false, name: 'value', type: 'uint256' }
+    ], name: 'Transfer', type: 'event' },
 ];
 ```
 
@@ -871,7 +895,71 @@ export async function redeemShare(propertyAddress, amount) {
 - ✅ 将份额转回合约地址
 - ✅ 实现赎回功能
 
-##### (5) 获取所有房产
+##### (5) 获取链上交易记录
+
+```javascript
+export async function getChainTransactionHistory(propertyAddress) {
+    if (!web3) return [];
+    
+    try {
+        const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
+        
+        const events = await contract.getPastEvents('Transfer', {
+            fromBlock: 0,
+            toBlock: 'latest'
+        });
+        
+        const transactions = await Promise.all(events.map(async (event, index) => {
+            const from = event.returnValues.from.toLowerCase();
+            const to = event.returnValues.to.toLowerCase();
+            const contractAddr = propertyAddress.toLowerCase();
+            const zeroAddr = '0x0000000000000000000000000000000000000000';
+            
+            let type = 'buy';
+            if (from === contractAddr && to !== zeroAddr) {
+                type = 'buy';      // 合约→用户 = 买入
+            } else if (from !== zeroAddr && to === contractAddr) {
+                type = 'sell';     // 用户→合约 = 赎回
+            }
+            
+            let blockTimestamp;
+            try {
+                const block = await web3.eth.getBlock(event.blockNumber);
+                blockTimestamp = Number(block.timestamp);
+            } catch (e) {
+                blockTimestamp = Math.floor(Date.now() / 1000);
+            }
+            
+            const value = event.returnValues.value;
+            const amount = typeof value === 'bigint' ? Number(value) : parseInt(value.toString());
+            
+            return {
+                id: index + 1,
+                type: type,
+                amount: amount,
+                timestamp: new Date(blockTimestamp * 1000).toLocaleString('zh-CN'),
+                hash: event.transactionHash,
+                from: event.returnValues.from,
+                to: event.returnValues.to
+            };
+        }));
+        
+        return transactions.filter(tx => tx.amount > 0 && (tx.type === 'buy' || tx.type === 'sell')).slice(0, 20);
+    } catch (error) {
+        console.error('获取链上交易记录失败:', error);
+        return [];
+    }
+}
+```
+
+**技术要点**：
+- ✅ 事件查询：使用getPastEvents获取Transfer历史事件
+- ✅ 交易类型识别：根据from和to地址智能判断买入/赎回
+- ✅ 区块时间戳获取：从区块信息中获取准确的交易时间
+- ✅ BigInt处理：正确处理Web3.js v4返回的BigInt类型
+- ✅ 数据过滤：过滤无效交易（金额为0）和非买卖交易
+
+##### (6) 获取所有房产
 
 ```javascript
 export async function getAllProperties() {
@@ -1204,23 +1292,28 @@ VITE_TOKEN_FACTORY_ADDRESS=0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
 | 功能模块 | 功能描述 | 状态 | 关联合约/文件 |
 |----------|----------|------|---------------|
 | **钱包连接** | 连接MetaMask钱包，获取账户信息 | ✅ 完成 | `web3.js`, `Header.jsx` |
+| **账户切换** | 支持测试账户切换，实时更新余额 | ✅ 完成 | `web3.js`, `Header.jsx` |
+| **网络监听** | 监听网络切换，自动重新初始化合约 | ✅ 完成 | `web3.js` |
 | **资产浏览** | 浏览平台所有房产资产列表 | ✅ 完成 | `Assets.jsx`, `TokenFactory` |
 | **份额购买** | 购买房产份额代币 | ✅ 完成 | `PropertyDetail.jsx`, `TokenProxy.buyShare` |
 | **份额赎回** | 赎回房产份额代币 | ✅ 完成 | `PropertyDetail.jsx`, `TokenProxy.transfer` |
+| **链上交易记录** | 从区块链获取并展示完整的交易历史 | ✅ 完成 | `PropertyDetail.jsx`, `web3.js`, `TokenProxy.Transfer` |
 | **持仓管理** | 查看个人持仓及收益 | ✅ 完成 | `Portfolio.jsx`, `TokenProxy.balanceOf` |
 | **添加资产** | 发布新房产资产上链 | ✅ 完成 | `AddProperty.jsx`, `TokenFactory.addProperty` |
 | **房主提现** | 提取合约资金到房主钱包 | ✅ 完成 | `Admin.jsx`, `TokenProxy.withdraw` |
 | **合约管理** | 更新逻辑合约地址 | ✅ 完成 | `Admin.jsx`, `TokenFactory.update` |
+| **品牌Logo** | 红色玉佩造型Logo，含"古韵"文字 | ✅ 完成 | `Header.jsx`, `Footer.jsx` |
 
 ### 10.2 辅助功能
 
 | 功能模块 | 功能描述 | 状态 |
 |----------|----------|------|
-| 新闻资讯 | 展示市场资讯和公告 | ✅ 完成 |
+| 新闻资讯 | 展示市场资讯和公告，日期更新为2026年 | ✅ 完成 |
 | 游戏模块 | 拙政园寻宝游戏，通关获得认购券 | ✅ 完成 |
 | 认购券系统 | 游戏获得的认购券可用于购买份额时抵扣ETH | ✅ 完成 |
 | 响应式布局 | 适配不同屏幕尺寸 | ✅ 完成 |
 | 动画效果 | 页面过渡和交互动画 | ✅ 完成 |
+| 日期更新 | 市场资讯和系统公告日期统一更新为2026年 | ✅ 完成 |
 
 ---
 
@@ -1289,5 +1382,5 @@ VITE_TOKEN_FACTORY_ADDRESS=0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
 **项目名称**：古韵资产数字化平台  
 **团队成员**：陈杰（智能合约）、张宇晨（前端开发）、曾明伟（全栈/Web3）  
 **日期**：2026年6月  
-**版本**：v1.0.0  
-**文档版本**：v1.1（详细版）
+**版本**：v1.1.0  
+**文档版本**：v1.2（包含链上交易记录、品牌Logo更新、账户切换功能）
