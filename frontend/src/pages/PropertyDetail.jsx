@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { connectWallet, getCurrentAccount, getPropertyInfo, buyShare, getWeb3, getCoupons, getPropertyByIdFromChain, redeemShare } from '../utils/web3';
+import { connectWallet, getCurrentAccount, getPropertyInfo, buyShare, getWeb3, getCoupons, getPropertyByIdFromChain, redeemShare, getChainTransactionHistory } from '../utils/web3';
 
 const propertyImages = {
   FR001: 'https://images.unsplash.com/photo-1545569341-9eb8b30979d9?w=800&h=400&fit=crop',
@@ -21,12 +21,20 @@ function PropertyDetail() {
   const [couponAmount, setCouponAmount] = useState(1);
   const [isProcessing, setIsProcessing] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [transactions, setTransactions] = useState([]);
+  const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
   const account = getCurrentAccount();
 
   useEffect(() => {
     loadProperty();
     loadCoupons();
   }, [id]);
+
+  useEffect(() => {
+    if (property && property.address) {
+      loadTransactions();
+    }
+  }, [property]);
 
   const loadProperty = async () => {
     const propertyFromChain = await getPropertyByIdFromChain(id);
@@ -40,6 +48,13 @@ function PropertyDetail() {
   const loadCoupons = async () => {
     const coupons = await getCoupons();
     setUserCoupons(coupons);
+  };
+
+  const loadTransactions = async () => {
+    setIsLoadingTransactions(true);
+    const history = await getChainTransactionHistory(property.address);
+    setTransactions(history);
+    setIsLoadingTransactions(false);
   };
 
   const handleSubmit = async () => {
@@ -383,6 +398,66 @@ function PropertyDetail() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-2">
+            <div className="bg-white rounded-2xl p-6 shadow-card">
+              <h2 className="text-xl font-serif font-bold text-text mb-6 flex items-center">
+                <span className="w-1 h-6 bg-accent mr-3 rounded-full" />
+                链上交易记录
+              </h2>
+              
+              {isLoadingTransactions ? (
+                <div className="text-center py-12">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto" />
+                  <p className="mt-4 text-text-light">加载交易记录...</p>
+                </div>
+              ) : transactions.length === 0 ? (
+                <div className="text-center py-12 text-text-light">
+                  <svg className="w-16 h-16 mx-auto mb-4 text-text-light/30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  <p>暂无链上交易记录</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th className="text-left py-3 px-4 text-sm font-medium text-text-light">时间</th>
+                        <th className="text-left py-3 px-4 text-sm font-medium text-text-light">类型</th>
+                        <th className="text-right py-3 px-4 text-sm font-medium text-text-light">数量（份）</th>
+                        <th className="text-left py-3 px-4 text-sm font-medium text-text-light">交易哈希</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {transactions.map((tx) => (
+                        <tr key={tx.id} className="border-b border-border last:border-0 hover:bg-background/50 transition-colors">
+                          <td className="py-4 px-4 text-sm text-text">{tx.timestamp}</td>
+                          <td className="py-4 px-4">
+                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
+                              tx.type === 'buy' 
+                                ? 'bg-green-100 text-green-700' 
+                                : 'bg-red-100 text-red-700'
+                            }`}>
+                              {tx.type === 'buy' ? '买入' : '赎回'}
+                            </span>
+                          </td>
+                          <td className="py-4 px-4 text-sm font-medium text-text text-right">
+                            {parseFloat(tx.amount).toLocaleString()}
+                          </td>
+                          <td className="py-4 px-4">
+                            <code className="text-xs text-accent break-all max-w-[200px] block truncate hover:text-primary transition-colors cursor-pointer" title={tx.hash}>
+                              {tx.hash}
+                            </code>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </div>

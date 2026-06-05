@@ -34,12 +34,15 @@ const TOKEN_PROXY_ABI = [
   { inputs: [{ name: '_to', type: 'address' }, { name: '_value', type: 'uint256' }], name: 'transfer', outputs: [{ name: '', type: 'bool' }], type: 'function', stateMutability: 'nonpayable' },
   { inputs: [], name: 'withdraw', outputs: [], type: 'function', stateMutability: 'nonpayable' },
   { inputs: [{ name: '_new', type: 'address' }], name: 'update', outputs: [], type: 'function', stateMutability: 'nonpayable' },
+  { anonymous: false, inputs: [{ indexed: true, name: 'from', type: 'address' }, { indexed: true, name: 'to', type: 'address' }, { indexed: false, name: 'value', type: 'uint256' }], name: 'Transfer', type: 'event' },
 ];
 
 let web3;
 let currentAccount;
+let currentNetworkId = null;
 let contracts = {};
 let accountChangeCallback = null;
+let networkChangeCallback = null;
 
 const LOCAL_NODE_URL = 'http://127.0.0.1:8545';
 
@@ -52,14 +55,80 @@ export function setAccountChangeCallback(callback) {
   accountChangeCallback = callback;
 }
 
+export function setNetworkChangeCallback(callback) {
+  networkChangeCallback = callback;
+}
+
+export function getCurrentNetworkId() {
+  return currentNetworkId;
+}
+
 export async function initWeb3(accountIndex = 0) {
   try {
-    web3 = new Web3(new Web3.providers.HttpProvider(LOCAL_NODE_URL));
+    let useLocalNode = false;
+    
+    if (window.ethereum) {
+      try {
+        web3 = new Web3(window.ethereum);
+        
+        window.ethereum.on('accountsChanged', async (accounts) => {
+          console.log('账户已切换:', accounts);
+          if (accounts.length > 0) {
+            currentAccount = accounts[0];
+            if (accountChangeCallback) {
+              accountChangeCallback(currentAccount);
+            }
+          } else {
+            currentAccount = null;
+            if (accountChangeCallback) {
+              accountChangeCallback(null);
+            }
+          }
+        });
+        
+        window.ethereum.on('chainChanged', async (chainId) => {
+          console.log('网络已切换:', chainId);
+          const newNetworkId = parseInt(chainId, 16);
+          currentNetworkId = newNetworkId;
+          
+          if (networkChangeCallback) {
+            networkChangeCallback(newNetworkId);
+          }
+          
+          await initContracts();
+          
+          if (accountChangeCallback && currentAccount) {
+            accountChangeCallback(currentAccount);
+          }
+        });
+        
+        await window.ethereum.enable();
+        const accounts = await web3.eth.getAccounts();
+        if (accounts.length > 0) {
+          currentAccount = accounts[0];
+        }
+        
+        const networkId = await web3.eth.net.getId();
+        if (networkId !== 31337) {
+          console.log(`当前网络 ${networkId} 不是本地网络，切换到本地节点`);
+          useLocalNode = true;
+        }
+      } catch (error) {
+        console.log('MetaMask连接失败，使用本地节点:', error.message);
+        useLocalNode = true;
+      }
+    } else {
+      useLocalNode = true;
+    }
+    
+    if (useLocalNode) {
+      web3 = new Web3(new Web3.providers.HttpProvider(LOCAL_NODE_URL));
+      currentAccount = TEST_ACCOUNTS[accountIndex].address;
+    }
     
     const networkId = await web3.eth.net.getId();
+    currentNetworkId = networkId;
     console.log('连接到网络:', networkId);
-    
-    currentAccount = TEST_ACCOUNTS[accountIndex].address;
     
     await initContracts();
     
@@ -67,11 +136,15 @@ export async function initWeb3(accountIndex = 0) {
       accountChangeCallback(currentAccount);
     }
     
+    if (networkChangeCallback) {
+      networkChangeCallback(networkId);
+    }
+    
     const balance = await web3.eth.getBalance(currentAccount);
     console.log('当前账户:', currentAccount);
     console.log('账户余额:', web3.utils.fromWei(balance, 'ether'), 'ETH');
     
-    return { success: true, account: currentAccount, balance: web3.utils.fromWei(balance, 'ether') };
+    return { success: true, account: currentAccount, balance: web3.utils.fromWei(balance, 'ether'), networkId };
   } catch (error) {
     console.error('Web3初始化失败:', error);
     return { success: false, error: error.message };
@@ -85,6 +158,9 @@ export async function connectWallet(accountIndex = 0) {
     } else {
       currentAccount = TEST_ACCOUNTS[accountIndex].address;
       
+      const balance = await web3.eth.getBalance(currentAccount);
+      console.log('账户切换:', currentAccount, '余额:', web3.utils.fromWei(balance, 'ether'), 'ETH');
+      
       if (accountChangeCallback) {
         accountChangeCallback(currentAccount);
       }
@@ -92,6 +168,7 @@ export async function connectWallet(accountIndex = 0) {
     
     return { success: true, account: currentAccount };
   } catch (error) {
+    console.error('切换账户失败:', error);
     return { success: false, error: error.message };
   }
 }
@@ -646,6 +723,63 @@ export function addTransaction(propertyId, transaction) {
   const updatedHistory = [newTransaction, ...history];
   localStorage.setItem(`transactions_${propertyId}`, JSON.stringify(updatedHistory));
   return updatedHistory;
+}
+
+export async function getChainTransactionHistory(propertyAddress) {
+  if (!web3) return [];
+  
+  try {
+    const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
+    
+    const events = await contract.getPastEvents('Transfer', {
+      fromBlock: 0,
+      toBlock: 'latest'
+    });
+    
+    const transactions = await Promise.all(events.map(async (event, index) => {
+      const from = event.returnValues.from.toLowerCase();
+      const to = event.returnValues.to.toLowerCase();
+      const contractAddr = propertyAddress.toLowerCase();
+      const zeroAddr = '0x0000000000000000000000000000000000000000';
+      
+      let type = 'buy';
+      if (from === contractAddr && to !== zeroAddr) {
+        type = 'buy';
+      } else if (from !== zeroAddr && to === contractAddr) {
+        type = 'sell';
+      } else if (from === zeroAddr) {
+        type = 'mint';
+      } else {
+        type = 'transfer';
+      }
+      
+      let blockTimestamp;
+      try {
+        const block = await web3.eth.getBlock(event.blockNumber);
+        blockTimestamp = Number(block.timestamp);
+      } catch (e) {
+        blockTimestamp = Math.floor(Date.now() / 1000);
+      }
+      
+      const value = event.returnValues.value;
+      const amount = typeof value === 'bigint' ? Number(value) : parseInt(value.toString());
+      
+      return {
+        id: index + 1,
+        type: type,
+        amount: amount,
+        timestamp: new Date(blockTimestamp * 1000).toLocaleString('zh-CN'),
+        hash: event.transactionHash,
+        from: event.returnValues.from,
+        to: event.returnValues.to
+      };
+    }));
+    
+    return transactions.filter(tx => tx.amount > 0 && (tx.type === 'buy' || tx.type === 'sell')).slice(0, 20);
+  } catch (error) {
+    console.error('获取链上交易记录失败:', error);
+    return [];
+  }
 }
 
 // 用户添加的房产管理

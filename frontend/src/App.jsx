@@ -22,7 +22,7 @@ function News() {
               近日，我们完成了平台智能合约的第三方安全审计。审计报告显示，所有合约代码均通过安全检测，未发现高危漏洞。这标志着古韵资产数字化平台在安全性方面达到了行业领先标准。
             </p>
             <div className="mt-4 flex items-center text-sm text-text-light">
-              <span>2024-01-15</span>
+              <span>2026-01-15</span>
               <span className="mx-2">|</span>
               <span className="bg-accent/10 text-accent px-2 py-1 rounded">公告</span>
             </div>
@@ -33,7 +33,7 @@ function News() {
               随着区块链技术的发展，历史建筑的数字化保护迎来了新机遇。通过将房产资产上链，可以实现资产的透明化管理和高效交易，同时为文化遗产保护提供新的资金来源。
             </p>
             <div className="mt-4 flex items-center text-sm text-text-light">
-              <span>2024-01-14</span>
+              <span>2026-01-14</span>
               <span className="mx-2">|</span>
               <span className="bg-primary/10 text-primary px-2 py-1 rounded">市场</span>
             </div>
@@ -44,7 +44,7 @@ function News() {
               经过数月的筹备，古韵资产数字化平台首批房产代币即将上线交易。这将是中国传统建筑资产首次通过区块链技术进行份额化交易，具有里程碑意义。
             </p>
             <div className="mt-4 flex items-center text-sm text-text-light">
-              <span>2024-01-13</span>
+              <span>2026-01-13</span>
               <span className="mx-2">|</span>
               <span className="bg-yellow-500/10 text-yellow-600 px-2 py-1 rounded">动态</span>
             </div>
@@ -91,11 +91,11 @@ function Notices() {
       <h1 className="text-3xl font-serif font-bold text-primary mb-8">系统公告</h1>
       <div className="space-y-4">
         {[
-          { title: '关于平台升级维护的通知', date: '2024-01-15', type: '维护' },
-          { title: '新功能上线：资产份额转让', date: '2024-01-14', type: '功能' },
-          { title: '智能合约升级公告', date: '2024-01-13', type: '合约' },
-          { title: '用户数据安全保护声明', date: '2024-01-12', type: '安全' },
-          { title: '平台手续费调整通知', date: '2024-01-11', type: '通知' },
+          { title: '关于平台升级维护的通知', date: '2026-01-15', type: '维护' },
+          { title: '新功能上线：资产份额转让', date: '2026-01-14', type: '功能' },
+          { title: '智能合约升级公告', date: '2026-01-13', type: '合约' },
+          { title: '用户数据安全保护声明', date: '2026-01-12', type: '安全' },
+          { title: '平台手续费调整通知', date: '2026-01-11', type: '通知' },
         ].map((notice, index) => (
           <div
             key={index}

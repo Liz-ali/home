@@ -15,23 +15,28 @@ function Header() {
       if (result.success && result.account) {
         setAccount(result.account);
         loadBalances();
+        console.log('Web3初始化成功，账户:', result.account);
       }
     });
 
     setAccountChangeCallback((newAccount) => {
+      console.log('账户变化回调触发:', newAccount);
       setAccount(newAccount || '');
       loadBalances();
     });
   }, []);
 
   const loadBalances = async () => {
+    console.log('开始加载余额...');
     const testAccounts = getTestAccounts();
     const newBalances = {};
     for (const acc of testAccounts) {
       const balance = await getBalance(acc.address);
       newBalances[acc.address] = balance;
+      console.log('账户:', acc.address, '余额:', balance, 'ETH');
     }
     setBalances(newBalances);
+    console.log('余额加载完成:', newBalances);
   };
 
   useEffect(() => {
@@ -51,9 +56,12 @@ function Header() {
 
   const handleAccountSwitch = async (accountIndex) => {
     setIsConnecting(true);
+    console.log('开始切换账户，索引:', accountIndex);
     const result = await connectWallet(accountIndex);
+    console.log('切换账户结果:', result);
     if (result.success) {
       setAccount(result.account);
+      loadBalances();
     } else {
       alert(result.error);
     }
