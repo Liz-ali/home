@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { connectWallet, getCurrentAccount, getPropertyInfo, buyShare, getWeb3, getCoupons, getPropertyByIdFromChain, redeemShare, getChainTransactionHistory } from '../utils/web3';
 
 const propertyImages = {
@@ -13,6 +13,7 @@ const propertyImages = {
 
 function PropertyDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [property, setProperty] = useState(null);
   const [userCoupons, setUserCoupons] = useState(0);
   const [actionType, setActionType] = useState('buy');
@@ -138,22 +139,6 @@ function PropertyDetail() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="sticky top-16 z-40 bg-white/80 backdrop-blur-md border-b border-border">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center space-x-4">
-            <Link to="/assets" className="text-text-light hover:text-primary transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-              </svg>
-            </Link>
-            <span className="text-text-light">/</span>
-            <span className="text-text-light">数字资产</span>
-            <span className="text-text-light">/</span>
-            <span className="text-primary font-medium">{property.id}</span>
-          </div>
-        </div>
-      </div>
-
       {showSuccess ? (
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="text-center py-12 bg-white rounded-2xl shadow-card animate-scale-in">
@@ -196,6 +181,28 @@ function PropertyDetail() {
                   <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-medium text-primary">
                     商业地产
                   </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl p-4 shadow-card">
+                <div className="flex items-center space-x-4">
+                  <button
+                    onClick={() => window.location.href = '/market?tab=primary'}
+                    className="text-text-light hover:text-primary transition-colors cursor-pointer p-0 bg-transparent border-none flex items-center"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                  </button>
+                  <span className="text-text-light">/</span>
+                  <button
+                    onClick={() => window.location.href = '/market?tab=primary'}
+                    className="text-text-light hover:text-primary transition-colors cursor-pointer p-0 bg-transparent border-none"
+                  >
+                    一级市场
+                  </button>
+                  <span className="text-text-light">/</span>
+                  <span className="text-primary font-medium">{property.id}</span>
                 </div>
               </div>
 

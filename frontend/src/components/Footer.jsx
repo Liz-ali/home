@@ -12,30 +12,8 @@ function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2">
             <div className="flex items-center space-x-3 mb-4">
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-red-900/30 via-red-800/20 to-red-900/30 border-2 border-red-500/60 flex items-center justify-center shadow-xl shadow-red-500/30">
-                <svg viewBox="0 0 50 50" className="w-10 h-10">
-                  <defs>
-                    <linearGradient id="footerJadeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#B22222" />
-                      <stop offset="25%" stopColor="#DC143C" />
-                      <stop offset="50%" stopColor="#FF4444" />
-                      <stop offset="75%" stopColor="#DC143C" />
-                      <stop offset="100%" stopColor="#B22222" />
-                    </linearGradient>
-                    <filter id="footerGlow">
-                      <feGaussianBlur stdDeviation="0.5" result="coloredBlur"/>
-                      <feMerge>
-                        <feMergeNode in="coloredBlur"/>
-                        <feMergeNode in="SourceGraphic"/>
-                      </feMerge>
-                    </filter>
-                  </defs>
-                  <circle cx="25" cy="25" r="22" fill="none" stroke="url(#footerJadeGradient)" strokeWidth="2" filter="url(#footerGlow)" />
-                  <circle cx="25" cy="25" r="16" fill="none" stroke="url(#footerJadeGradient)" strokeWidth="1.5" />
-                  <circle cx="25" cy="25" r="10" fill="none" stroke="url(#footerJadeGradient)" strokeWidth="1" />
-                  <text x="25" y="22" textAnchor="middle" fill="url(#footerJadeGradient)" fontSize="8" fontFamily="serif" fontWeight="bold">古</text>
-                  <text x="25" y="33" textAnchor="middle" fill="url(#footerJadeGradient)" fontSize="8" fontFamily="serif" fontWeight="bold">韵</text>
-                </svg>
+              <div className="w-40 h-40 flex items-center justify-center">
+                <img src="/src/assets/logo.png" alt="古韵Logo" className="w-36 h-36" />
               </div>
               <span className="text-xl font-serif font-bold">古韵资产数字化平台</span>
             </div>
@@ -51,7 +29,7 @@ function Footer() {
                 <a href="/" className="text-white/70 hover:text-white transition-colors text-sm">首页</a>
               </li>
               <li>
-                <a href="/assets" className="text-white/70 hover:text-white transition-colors text-sm">数字资产</a>
+                <a href="/market" className="text-white/70 hover:text-white transition-colors text-sm">交易市场</a>
               </li>
               <li>
                 <a href="/news" className="text-white/70 hover:text-white transition-colors text-sm">市场资讯</a>

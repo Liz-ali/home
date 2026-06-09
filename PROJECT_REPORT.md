@@ -14,6 +14,8 @@
 - ✅ 支持份额代币发行与交易
 - ✅ 提供用户友好的Web界面
 - ✅ 确保交易安全与透明
+- ✅ 集成游戏模块增加用户粘性
+- ✅ 实现认购券系统促进用户参与
 
 ### 1.3 合约更新说明
 
@@ -86,10 +88,6 @@ constructor(...) ERC20(_id, "FR") Ownable(initialOwner) {
 2. ✅ **ERC20参数调整**：名称和符号参数调整
 3. ✅ **交易模式改变**：用户需要从合约购买份额而非从所有者处购买
 
-#### **tokenFactory.sol**
-
-两个版本完全一致，无更新内容。
-
 ### 1.4 项目架构
 
 ```
@@ -112,8 +110,9 @@ constructor(...) ERC20(_id, "FR") Ownable(initialOwner) {
 ├── contracts/                    # 智能合约层（陈杰负责）
 │   ├── tokenLogic.sol            # 核心逻辑合约（业务逻辑）
 │   ├── tokenProxy.sol            # 代理合约（代理模式）
-│   └── tokenFactory.sol          # 工厂合约（工厂模式）
-├── frontend/                     # 前端应用层（张宇晨/C负责）
+│   ├── tokenFactory.sol          # 工厂合约（工厂模式）
+│   └── Marketplace.sol           # 二级市场合约（订单簿交易）
+├── frontend/                     # 前端应用层（张宇晨/曾明伟负责）
 │   ├── src/
 │   │   ├── pages/                # 页面组件（张宇晨）
 │   │   │   ├── Home.jsx          # 首页
@@ -122,20 +121,22 @@ constructor(...) ERC20(_id, "FR") Ownable(initialOwner) {
 │   │   │   ├── PropertyDetail.jsx # 房产详情
 │   │   │   ├── AddProperty.jsx   # 添加资产
 │   │   │   ├── Admin.jsx         # 管理后台
-│   │   │   └── Game.jsx          # 游戏模块
+│   │   │   ├── Game.jsx          # 游戏模块
+│   │   │   ├── Market.jsx        # 交易市场
+│   │   │   └── Marketplace.jsx    # 二级市场
 │   │   ├── components/           # 通用组件（张宇晨）
-│   │   │   ├── Header.jsx        # 顶部导航
-│   │   │   ├── Banner.jsx        # 首页横幅
-│   │   │   ├── Footer.jsx        # 页脚
+│   │   │   ├── Header.jsx        # 顶部导航（含玉佩Logo）
+│   │   │   ├── Banner.jsx        # 首页横幅（视频背景）
+│   │   │   ├── Footer.jsx        # 页脚（同步Logo）
 │   │   │   ├── HotAssets.jsx     # 热门资产
-│   │   │   ├── NewsList.jsx      # 新闻列表
+│   │   │   ├── NewsList.jsx      # 新闻列表（2026日期）
 │   │   │   └── PropertyModal.jsx # 房产弹窗
 │   │   ├── utils/                # 工具函数（曾明伟）
-│   │   │   └── web3.js           # Web3集成工具
+│   │   │   └── web3.js           # Web3集成工具（含链上交易记录）
 │   │   ├── App.jsx               # 应用入口组件（曾明伟）
 │   │   ├── main.jsx              # React入口文件
 │   │   └── index.css             # 全局样式
-│   ├── public/                   # 静态资源
+│   ├── public/                   # 静态资源（视频文件）
 │   ├── vite.config.js            # Vite配置（曾明伟）
 │   ├── tailwind.config.js        # Tailwind配置（曾明伟）
 │   ├── postcss.config.js         # PostCSS配置
@@ -175,12 +176,16 @@ constructor(...) ERC20(_id, "FR") Ownable(initialOwner) {
 - **状态管理**：管理页面状态，处理用户交互
 - **路由配置**：配置页面路由，实现页面导航
 - **样式设计**：使用TailwindCSS实现响应式布局
+- **Logo设计**：设计红色玉佩Logo，包含"古韵"文字
+- **游戏模块**：实现拙政园寻宝游戏和认购券系统
 
 #### 曾明伟 - 全栈/Web3工程师
 - **Web3集成**：集成Web3.js和ethers.js，实现区块链交互
 - **钱包连接**：实现MetaMask钱包连接功能
 - **交易处理**：封装交易逻辑，处理交易签名和广播
 - **工具函数**：封装常用的区块链操作函数
+- **链上数据**：实现链上交易记录获取和解析
+- **配置管理**：配置Vite、TailwindCSS和应用路由
 
 ---
 
@@ -193,6 +198,7 @@ constructor(...) ERC20(_id, "FR") Ownable(initialOwner) {
 | `contracts/tokenLogic.sol` | Solidity合约 | Solidity 0.8.27、OpenZeppelin ERC20、Ownable | 核心业务逻辑实现 | ~60行 |
 | `contracts/tokenProxy.sol` | Solidity合约 | Solidity 0.8.27、OpenZeppelin、代理模式 | 代理转发逻辑 | ~70行 |
 | `contracts/tokenFactory.sol` | Solidity合约 | Solidity 0.8.27、工厂模式 | 合约创建与管理 | ~60行 |
+| `contracts/Marketplace.sol` | Solidity合约 | Solidity 0.8.27、OpenZeppelin ERC20、Ownable | 二级市场订单管理 | ~170行 |
 | `scripts/deploy.js` | JavaScript | Hardhat API、ethers.js | 合约部署脚本 | ~25行 |
 | `test/property-test.js` | JavaScript | Hardhat测试框架、Chai断言 | 合约测试用例 | 待开发 |
 | `hardhat.config.js` | JavaScript | Hardhat配置 | 编译、测试、部署配置 | ~20行 |
@@ -231,9 +237,15 @@ constructor(...) ERC20(_id, "FR") Ownable(initialOwner) {
 - **部署脚本**：编写自动化部署脚本，依次部署逻辑合约和工厂合约
 - **测试框架**：配置Hardhat测试环境，支持单元测试
 
+#### (7) 二级市场交易功能（Marketplace）
+- **订单创建**：用户可将持有的份额挂单出售，设置价格和数量
+- **订单购买**：其他用户可购买正在挂单的份额
+- **订单取消**：卖家可取消自己未成交的订单
+- **自动转账**：订单成交后自动转移代币和ETH
+
 ### 3.3 核心文件技术分析
 
-#### 3.2.1 `contracts/tokenLogic.sol` - 核心逻辑合约
+#### 3.3.1 `contracts/tokenLogic.sol` - 核心逻辑合约
 
 **设计模式**：继承OpenZeppelin的ERC20和Ownable
 
@@ -283,7 +295,7 @@ function buyShare(address _to, uint256 sharesToBuy) public payable {
 
 ---
 
-#### 3.2.2 `contracts/tokenProxy.sol` - 代理合约
+#### 3.3.2 `contracts/tokenProxy.sol` - 代理合约
 
 **设计模式**：代理模式（Delegatecall）
 
@@ -328,7 +340,7 @@ function buyShare(address _to) public payable {
 
 ---
 
-#### 3.2.3 `contracts/tokenFactory.sol` - 工厂合约
+#### 3.3.3 `contracts/tokenFactory.sol` - 工厂合约
 
 **设计模式**：工厂模式
 
@@ -382,7 +394,7 @@ function addProperty(
 
 ---
 
-#### 3.2.4 `scripts/deploy.js` - 部署脚本
+#### 3.3.4 `scripts/deploy.js` - 部署脚本
 
 **技术要点**：
 - 使用 Hardhat API 获取合约工厂
@@ -404,7 +416,156 @@ async function main() {
 
 ---
 
-### 3.3 合约交互流程图
+#### 3.3.5 `contracts/Marketplace.sol` - 二级市场合约
+
+**设计模式**：订单簿模式 + ERC20代币交互
+
+**核心数据结构**：
+```solidity
+struct Order {
+    uint256 orderId;           // 订单ID
+    address seller;             // 卖家地址
+    address propertyAddress;     // 房产代币地址
+    uint256 shareAmount;        // 挂单份额数量
+    uint256 pricePerShare;      // 单份价格
+    bool isActive;              // 是否有效
+    uint256 createdAt;          // 创建时间
+}
+
+mapping(uint256 => Order) public orders;  // 订单映射
+uint256 public orderCounter;               // 订单计数器
+```
+
+**核心函数实现**：
+
+| 函数名 | 功能 | 参数 | 状态可变性 |
+|--------|------|------|------------|
+| `createOrder()` | 创建挂单 | `propertyAddress`, `shareAmount`, `pricePerShare` | public |
+| `buyOrder()` | 购买订单 | `orderId` | payable |
+| `cancelOrder()` | 取消订单 | `orderId` | public |
+| `getActiveOrders()` | 获取所有有效订单 | 无 | view |
+| `getOrdersByProperty()` | 按房产获取订单 | `propertyAddress` | view |
+| `getOrdersBySeller()` | 按卖家获取订单 | `seller` | view |
+
+**关键代码分析**：
+
+```solidity
+// 创建挂单
+function createOrder(
+    address propertyAddress,
+    uint256 shareAmount,
+    uint256 pricePerShare
+) public {
+    require(propertyAddress != address(0), "Invalid property address");
+    require(shareAmount > 0, "Share amount must be greater than 0");
+    require(pricePerShare > 0, "Price per share must be greater than 0");
+
+    ERC20 propertyToken = ERC20(propertyAddress);
+    require(
+        propertyToken.balanceOf(msg.sender) >= shareAmount,
+        "Insufficient shares"
+    );
+    require(
+        propertyToken.allowance(msg.sender, address(this)) >= shareAmount,
+        "Insufficient allowance"
+    );
+
+    // 将代币转入市场合约
+    propertyToken.transferFrom(msg.sender, address(this), shareAmount);
+
+    // 创建订单
+    uint256 orderId = orderCounter++;
+    orders[orderId] = Order({
+        orderId: orderId,
+        seller: msg.sender,
+        propertyAddress: propertyAddress,
+        shareAmount: shareAmount,
+        pricePerShare: pricePerShare,
+        isActive: true,
+        createdAt: block.timestamp
+    });
+
+    emit OrderCreated(orderId, msg.sender, propertyAddress, shareAmount, pricePerShare);
+}
+```
+
+**技术要点**：
+- ✅ **代币授权**：使用ERC20的transferFrom机制
+- ✅ **订单状态**：使用bool标记订单是否有效
+- ✅ **事件追踪**：记录订单创建、成交、取消事件
+- ✅ **时间戳**：记录订单创建时间
+
+**购买订单逻辑**：
+
+```solidity
+function buyOrder(uint256 orderId) public payable {
+    Order storage order = orders[orderId];
+    require(order.isActive, "Order is not active");
+    require(order.seller != msg.sender, "Cannot buy your own order");
+
+    uint256 totalPrice = order.shareAmount * order.pricePerShare;
+    require(msg.value >= totalPrice, "Insufficient payment");
+
+    ERC20 propertyToken = ERC20(order.propertyAddress);
+    
+    // 标记订单已完成
+    order.isActive = false;
+    
+    // 转移代币给买家
+    propertyToken.transfer(msg.sender, order.shareAmount);
+    
+    // 转移ETH给卖家
+    (bool success,) = order.seller.call{value: totalPrice}("");
+    require(success, "Failed to transfer ETH to seller");
+
+    // 退还多余ETH
+    if (msg.value > totalPrice) {
+        (bool refundSuccess,) = msg.sender.call{value: msg.value - totalPrice}("");
+        require(refundSuccess, "Failed to refund excess ETH");
+    }
+
+    emit OrderFilled(orderId, msg.sender, order.shareAmount, totalPrice);
+}
+```
+
+**技术要点**：
+- ✅ **原子操作**：先标记再转账，确保状态一致性
+- ✅ **ETH转账**：使用call函数安全转账ETH
+- ✅ **找零机制**：自动退还多付的ETH
+- ✅ **防重入**：先标记订单为无效再执行转账
+
+**取消订单逻辑**：
+
+```solidity
+function cancelOrder(uint256 orderId) public {
+    Order storage order = orders[orderId];
+    require(order.isActive, "Order is not active");
+    require(order.seller == msg.sender, "Only seller can cancel order");
+
+    order.isActive = false;
+
+    ERC20 propertyToken = ERC20(order.propertyAddress);
+    propertyToken.transfer(order.seller, order.shareAmount);
+
+    emit OrderCancelled(orderId, msg.sender);
+}
+```
+
+**技术要点**：
+- ✅ **权限控制**：仅卖家可取消自己的订单
+- ✅ **代币归还**：自动将代币转回卖家
+- ✅ **事件记录**：记录取消操作
+
+**安全特性**：
+- ✅ **防自买**：禁止购买自己的订单
+- ✅ **防重入**：先标记订单再转账
+- ✅ **余额检查**：确保卖家有足够份额
+- ✅ **授权检查**：确保已授权市场合约
+- ✅ **ETH安全转账**：使用call函数避免重入攻击
+
+---
+
+### 3.4 合约交互流程图
 
 ```
 用户操作                    合约调用流程
@@ -425,6 +586,21 @@ async function main() {
                          更新用户余额
 ```
 
+**二级市场交易流程**：
+
+```
+卖家挂单                    创建订单                    买家购买                    订单完成
+   │                           │                           │                           │
+   ▼                           ▼                           ▼                           ▼
+[检查余额和授权] ─────> [transferFrom代币] ─────> [买家支付ETH] ─────> [转移代币给买家]
+                                │                           │                           │
+                                ▼                           ▼                           ▼
+                         [创建订单记录] ─────> [标记订单已完成] ─────> [ETH转给卖家]
+                                │                           │                           │
+                                ▼                           ▼                           ▼
+                         [emit OrderCreated]        [emit OrderFilled]        [订单关闭]
+```
+
 ---
 
 ## 🧑‍💻 张宇晨：前端开发工程师
@@ -433,18 +609,20 @@ async function main() {
 
 | 文件路径 | 文件类型 | 技术栈 | 核心职责 | 代码行数 |
 |----------|----------|--------|----------|----------|
-| `frontend/src/pages/Home.jsx` | React组件 | React、JSX、TailwindCSS | 首页展示 | ~50行 |
-| `frontend/src/pages/Portfolio.jsx` | React组件 | React、react-router-dom、Web3 | 持仓管理 | ~150行 |
+| `frontend/src/pages/Home.jsx` | React组件 | React、JSX、TailwindCSS | 首页展示（视频背景Banner） | ~50行 |
+| `frontend/src/pages/Portfolio.jsx` | React组件 | React、react-router-dom、Web3 | 持仓管理（移除转让份额按钮） | ~150行 |
 | `frontend/src/pages/Assets.jsx` | React组件 | React、状态管理、异步数据 | 资产列表 | ~120行 |
-| `frontend/src/pages/PropertyDetail.jsx` | React组件 | React、useParams、表单处理 | 房产详情与交易 | ~200行 |
+| `frontend/src/pages/PropertyDetail.jsx` | React组件 | React、useParams、表单处理 | 房产详情与交易（链上交易记录） | ~200行 |
 | `frontend/src/pages/Admin.jsx` | React组件 | React、权限控制、交易处理 | 管理后台 | ~200行 |
 | `frontend/src/pages/AddProperty.jsx` | React组件 | React、表单验证、Web3 | 添加资产 | ~150行 |
-| `frontend/src/pages/Game.jsx` | React组件 | React、状态管理 | 游戏模块 | ~100行 |
-| `frontend/src/components/Header.jsx` | React组件 | React、导航、钱包连接 | 顶部导航 | ~80行 |
-| `frontend/src/components/Banner.jsx` | React组件 | React、视频背景、CSS动画 | 首页横幅 | ~60行 |
-| `frontend/src/components/Footer.jsx` | React组件 | React、布局 | 页脚 | ~30行 |
-| `frontend/src/components/HotAssets.jsx` | React组件 | React、卡片布局 | 热门资产展示 | ~80行 |
-| `frontend/src/components/NewsList.jsx` | React组件 | React、列表渲染 | 新闻列表 | ~50行 |
+| `frontend/src/pages/Game.jsx` | React组件 | React、状态管理、游戏逻辑 | 游戏模块（拙政园寻宝） | ~600行 |
+| `frontend/src/pages/Market.jsx` | React组件 | React、useSearchParams | 交易市场（一级/二级市场切换） | ~68行 |
+| `frontend/src/pages/Marketplace.jsx` | React组件 | React、订单管理 | 二级市场交易 | ~491行 |
+| `frontend/src/components/Header.jsx` | React组件 | React、导航、钱包连接 | 顶部导航（玉佩Logo+链接跳转） | ~250行 |
+| `frontend/src/components/Banner.jsx` | React组件 | React、视频背景、CSS动画 | 首页横幅（视频背景） | ~69行 |
+| `frontend/src/components/Footer.jsx` | React组件 | React、布局 | 页脚（同步玉佩Logo） | ~72行 |
+| `frontend/src/components/HotAssets.jsx` | React组件 | React、卡片布局 | 热门资产展示 | ~172行 |
+| `frontend/src/components/NewsList.jsx` | React组件 | React、列表渲染 | 新闻列表（日期更新为2026） | ~50行 |
 | `frontend/src/components/PropertyModal.jsx` | React组件 | React、模态框 | 房产弹窗 | ~60行 |
 | `frontend/src/index.css` | CSS | TailwindCSS指令、自定义主题 | 全局样式 | ~50行 |
 
@@ -458,14 +636,16 @@ async function main() {
 - **发光效果**：添加红色渐变发光效果，增强视觉冲击力
 - **悬停动画**：实现Logo悬停时的缩放和旋转动画
 - **Header和Footer同步**：确保顶部导航和底部页脚的Logo样式一致
+- **链接跳转**：Logo和品牌名称可点击跳转到首页
 
 #### (1) 首页展示功能
 - **横幅展示**：实现带有视频背景的首页横幅，展示平台品牌形象
 - **热门资产**：展示平台热门房产资产卡片列表
-- **新闻资讯**：展示市场资讯和公告信息
+- **新闻资讯**：展示市场资讯和公告信息（日期更新为2026年）
 - **导航菜单**：提供平台各功能模块的导航入口
 
 #### (2) 资产浏览功能
+- **交易市场**：一级市场（资产认购）和二级市场（份额交易）切换
 - **资产列表**：展示所有房产资产的卡片列表
 - **资产筛选**：支持按不同条件筛选房产
 - **资产搜索**：支持关键词搜索房产
@@ -476,6 +656,7 @@ async function main() {
 - **持仓统计**：显示总资产价值和收益率
 - **份额查看**：查看每个房产的持有份额和估值
 - **快速操作**：提供快捷购买和赎回入口
+- **移除转让份额**：根据需求删除了转让份额按钮
 
 #### (4) 房产交易功能
 - **购买份额**：支持输入购买数量，计算价格，发起购买交易
@@ -487,6 +668,7 @@ async function main() {
 - **交易哈希展示**：显示完整交易哈希，支持悬停查看详情
 - **时间戳格式化**：将区块时间戳转换为可读的日期时间格式
 - **数量显示**：正确处理BigInt类型，显示准确的交易份额数量
+- **面包屑导航**：在房产图片下方显示导航路径，支持点击跳转
 
 #### (5) 添加资产功能
 - **表单填写**：填写房产信息（地址、面积、估值、份额等）
@@ -499,15 +681,16 @@ async function main() {
 - **权限提示**：显示操作权限提示信息
 
 #### (7) 通用组件
-- **头部导航**：包含Logo、导航链接、钱包连接、余额显示
-- **页脚组件**：包含版权信息、联系方式
+- **头部导航**：包含Logo、导航链接、钱包连接、余额显示、账户切换
+- **页脚组件**：包含版权信息、联系方式、同步Logo
 - **模态框组件**：用于展示弹窗内容
 - **加载状态**：展示数据加载中的状态
 
-#### (8) 游戏模块
-- **拙政园寻宝游戏**：一款江南园林主题的益智小游戏
+#### (8) 游戏模块 - 拙政园寻宝游戏
+- **游戏背景**：江南园林主题的益智小游戏
 - **游戏机制**：玩家操控古代文人角色，穿越园林找到藏宝阁
-- **关卡系统**：3个关卡，难度递增，通关获得认购券
+- **关卡系统**：3个关卡，难度递增
+- **通关奖励**：连续通过3关获得1张认购券
 - **操作方式**：支持键盘方向键/WASD和点击操作
 - **数据持久化**：使用localStorage保存游戏进度和分数
 
@@ -519,7 +702,7 @@ async function main() {
 
 ### 4.3 核心文件技术分析
 
-#### 4.2.1 `frontend/src/pages/Portfolio.jsx` - 持仓页面
+#### 4.3.1 `frontend/src/pages/Portfolio.jsx` - 持仓页面
 
 **技术要点**：
 - React Hooks（useState、useEffect）
@@ -529,9 +712,8 @@ async function main() {
 
 **状态管理**：
 ```jsx
-const [portfolio, setPortfolio] = useState([]);
+const [properties, setProperties] = useState([]);
 const [loading, setLoading] = useState(true);
-const [showDebug, setShowDebug] = useState(false);
 ```
 
 **核心逻辑**：
@@ -542,8 +724,8 @@ useEffect(() => {
 
 const loadPortfolio = async () => {
     setLoading(true);
-    const data = await getPortfolioList();
-    setPortfolio(data);
+    const data = await getOwnerProperties();
+    setProperties(data);
     setLoading(false);
 };
 ```
@@ -554,16 +736,19 @@ const loadPortfolio = async () => {
 - ✅ 异步函数：使用async/await处理Promise
 - ✅ 条件渲染：根据loading状态显示不同内容
 - ✅ 列表渲染：使用map函数渲染数组
+- ✅ 移除转让份额按钮：简化界面
 
 ---
 
-#### 4.2.2 `frontend/src/pages/PropertyDetail.jsx` - 房产详情页面
+#### 4.3.2 `frontend/src/pages/PropertyDetail.jsx` - 房产详情页面
 
 **技术要点**：
 - URL参数获取（useParams）
 - 表单处理
 - 购买/赎回逻辑切换
 - 交易状态管理
+- 链上交易记录展示
+- 面包屑导航
 
 **状态管理**：
 ```jsx
@@ -574,6 +759,7 @@ const [isProcessing, setIsProcessing] = useState(false);
 const [showSuccess, setShowSuccess] = useState(false);
 const [userCoupons, setUserCoupons] = useState(0);
 const [useCoupon, setUseCoupon] = useState(false);
+const [transactions, setTransactions] = useState([]);
 ```
 
 **核心逻辑**：
@@ -599,9 +785,9 @@ const handleSubmit = async () => {
 
     // 购买/赎回逻辑
     if (actionType === 'buy') {
-        // 购买份额
+        // 购买份额（支持认购券抵扣）
         const tx = await buyShare(property.address, parseFloat(amount), {
-            value: totalPrice.toString()
+            value: discountedPrice.toString()
         });
     } else {
         // 赎回份额
@@ -616,27 +802,30 @@ const handleSubmit = async () => {
 - ✅ 钱包连接：确保用户已连接钱包
 - ✅ 条件分支：根据actionType执行不同逻辑
 - ✅ 异步交易：处理区块链交易
+- ✅ 链上交易记录：获取Transfer事件并解析
 
 ---
 
-#### 4.2.3 `frontend/src/components/Header.jsx` - 顶部导航
+#### 4.3.3 `frontend/src/components/Header.jsx` - 顶部导航
 
 **技术要点**：
 - 导航链接
 - 钱包连接状态
 - 账户余额显示
 - 响应式设计
+- 玉佩Logo设计
+- 账户切换功能
 
 **核心逻辑**：
 ```jsx
 const [account, setAccount] = useState(null);
-const [balance, setBalance] = useState('0');
+const [balances, setBalances] = useState({});
 
 useEffect(() => {
     const acc = getCurrentAccount();
     if (acc) {
         setAccount(acc);
-        loadBalance();
+        loadBalances();
     }
 }, []);
 
@@ -644,20 +833,57 @@ const handleConnect = async () => {
     const result = await connectWallet();
     if (result.success) {
         setAccount(result.account);
-        loadBalance();
+        loadBalances();
     }
 };
 ```
 
 **关键技术点**：
 - ✅ 钱包状态追踪
-- ✅ 余额实时更新
+- ✅ 余额实时更新（多账户支持）
 - ✅ 地址格式化（显示前6后4位）
 - ✅ 响应式导航菜单
+- ✅ 测试账户切换
+- ✅ 玉佩Logo设计与跳转
 
 ---
 
-#### 4.2.4 `frontend/src/index.css` - 全局样式
+#### 4.3.4 `frontend/src/pages/Game.jsx` - 游戏模块
+
+**技术要点**：
+- Canvas绘制
+- 游戏循环
+- 碰撞检测
+- 关卡系统
+- localStorage数据持久化
+
+**核心逻辑**：
+```jsx
+const [gameState, setGameState] = useState('menu'); // menu, playing, win, lose
+const [level, setLevel] = useState(1);
+const [score, setScore] = useState(0);
+const [coupons, setCoupons] = useState(parseInt(localStorage.getItem('gameCoupons') || '0'));
+
+const handleGameWin = () => {
+    if (level >= 3) {
+        const newCoupons = coupons + 1;
+        setCoupons(newCoupons);
+        localStorage.setItem('gameCoupons', newCoupons.toString());
+    }
+};
+```
+
+**关键技术点**：
+- ✅ Canvas游戏渲染
+- ✅ 键盘事件监听
+- ✅ 碰撞检测算法
+- ✅ 关卡进度管理
+- ✅ 认购券奖励系统
+- ✅ 数据持久化
+
+---
+
+#### 4.3.5 `frontend/src/index.css` - 全局样式
 
 **技术要点**：
 - TailwindCSS指令
@@ -686,7 +912,7 @@ body {
 **关键技术点**：
 - ✅ TailwindCSS基础指令
 - ✅ CSS变量定义主题色
-- ✅ 字体设置
+- ✅ 字体设置（古风风格）
 - ✅ 全局背景色
 
 ---
@@ -697,8 +923,8 @@ body {
 
 | 文件路径 | 文件类型 | 技术栈 | 核心职责 | 代码行数 |
 |----------|----------|--------|----------|----------|
-| `frontend/src/utils/web3.js` | JavaScript模块 | Web3.js、ethers.js、Solidity ABI | 区块链交互工具函数 | ~600行 |
-| `frontend/src/App.jsx` | React组件 | React、react-router-dom | 路由配置 | ~50行 |
+| `frontend/src/utils/web3.js` | JavaScript模块 | Web3.js、ethers.js、Solidity ABI | 区块链交互工具函数（含链上交易记录） | ~600行 |
+| `frontend/src/App.jsx` | React组件 | React、react-router-dom | 路由配置 | ~172行 |
 | `frontend/vite.config.js` | Vite配置 | Vite、代理配置 | 构建工具配置 | ~20行 |
 | `frontend/tailwind.config.js` | Tailwind配置 | TailwindCSS | 样式框架配置 | ~20行 |
 
@@ -738,15 +964,12 @@ body {
 - **交易广播**：发送签名后的交易到区块链
 - **交易确认**：等待交易确认并返回结果
 
-#### (6) 辅助功能
-- **单位转换**：ETH与Wei之间的转换
-- **数据格式化**：格式化区块链数据用于前端展示
-- **错误处理**：统一的错误处理和异常捕获
-- **状态管理**：管理区块链交互状态
-- **链上交易记录获取**：从区块链获取Transfer事件，解析为可读的交易记录
-- **事件监听**：监听链上事件，实时更新交易历史
-- **BigInt处理**：正确处理Web3.js v4返回的BigInt类型数据
-- **区块时间戳获取**：从区块信息中获取准确的交易时间戳
+#### (6) 链上交易记录
+- **事件查询**：获取Transfer事件历史记录
+- **交易类型识别**：智能判断买入和赎回交易
+- **数据解析**：将原始事件数据转换为可读格式
+- **时间戳转换**：从区块获取准确交易时间
+- **BigInt处理**：正确处理Web3.js v4返回的BigInt类型
 
 #### (7) 认购券系统集成
 - **获取认购券**：从localStorage读取游戏获得的认购券数量
@@ -761,7 +984,7 @@ body {
 
 ### 5.3 核心文件技术分析
 
-#### 5.2.1 `frontend/src/utils/web3.js` - Web3工具函数
+#### 5.3.1 `frontend/src/utils/web3.js` - Web3工具函数
 
 **技术架构**：
 
@@ -770,11 +993,13 @@ body {
 │                    web3.js 模块结构                         │
 ├─────────────────────────────────────────────────────────────┤
 │  1. 全局变量: web3, currentAccount, contracts              │
-│  2. 合约ABI: TOKEN_PROXY_ABI, TOKEN_FACTORY_ABI            │
-│  3. 初始化函数: initWeb3(), connectWallet()                │
-│  4. 数据获取函数: getAllProperties(), getPropertyInfo()     │
-│  5. 交易函数: buyShare(), redeemShare(), withdraw()        │
-│  6. 辅助函数: getUserBalance(), updateUserPortfolio()      │
+│  2. 测试账户: TEST_ACCOUNTS (20个测试账户)                  │
+│  3. 合约ABI: TOKEN_PROXY_ABI, TOKEN_FACTORY_ABI            │
+│  4. 初始化函数: initWeb3(), connectWallet()                │
+│  5. 数据获取函数: getAllProperties(), getPropertyInfo()     │
+│  6. 交易函数: buyShare(), redeemShare(), withdraw()        │
+│  7. 链上记录: getChainTransactionHistory()                 │
+│  8. 辅助函数: getUserBalance(), updateUserPortfolio()      │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -785,7 +1010,10 @@ body {
 ```javascript
 let web3;
 let currentAccount;
-const TEST_ACCOUNTS = [...]; // 测试账户列表
+const TEST_ACCOUNTS = [
+    { address: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266', privateKey: '0xac0974bec39a17e36ba4a6b4d238ff9479ba4e7b' },
+    // ... 更多测试账户
+];
 
 export async function initWeb3() {
     if (window.ethereum) {
@@ -806,6 +1034,7 @@ export async function initWeb3() {
 - ✅ 环境检测：区分浏览器钱包和测试环境
 - ✅ Provider配置：使用MetaMask或本地节点
 - ✅ 账户管理：自动获取当前账户
+- ✅ 测试账户：内置测试账户支持
 
 ##### (2) 合约ABI定义
 
@@ -832,6 +1061,7 @@ const TOKEN_PROXY_ABI = [
 - ✅ ABI定义：合约接口描述
 - ✅ 状态可变性：view/payable/nonpayable
 - ✅ 参数类型：address, uint256, string等
+- ✅ 事件定义：包含Transfer事件用于交易记录
 
 ##### (3) 购买份额
 
@@ -851,7 +1081,7 @@ export async function buyShare(propertyAddress, amount, options = {}) {
         value: options.value ? web3.utils.toWei(options.value, 'ether') : '0',
     });
     
-    // 使用ethers.js签名交易
+    // 使用ethers.js签名交易（测试环境）
     const account = TEST_ACCOUNTS.find(acc => acc.address === currentAccount);
     const wallet = new ethers.Wallet(account.privateKey);
     
@@ -879,23 +1109,9 @@ export async function buyShare(propertyAddress, amount, options = {}) {
 - ✅ Gas估算：预估交易Gas消耗
 - ✅ 交易签名：使用ethers.js签名
 - ✅ 交易广播：发送签名后的交易
+- ✅ 测试账户支持：自动使用测试账户私钥签名
 
-##### (4) 赎回份额
-
-```javascript
-export async function redeemShare(propertyAddress, amount) {
-    const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
-    const data = contract.methods.transfer(propertyAddress, amount).encodeABI();
-    // ... 交易签名和广播（与buyShare类似）
-}
-```
-
-**技术要点**：
-- ✅ 使用ERC20标准transfer函数
-- ✅ 将份额转回合约地址
-- ✅ 实现赎回功能
-
-##### (5) 获取链上交易记录
+##### (4) 获取链上交易记录
 
 ```javascript
 export async function getChainTransactionHistory(propertyAddress) {
@@ -958,8 +1174,9 @@ export async function getChainTransactionHistory(propertyAddress) {
 - ✅ 区块时间戳获取：从区块信息中获取准确的交易时间
 - ✅ BigInt处理：正确处理Web3.js v4返回的BigInt类型
 - ✅ 数据过滤：过滤无效交易（金额为0）和非买卖交易
+- ✅ 结果限制：最多返回20条记录
 
-##### (6) 获取所有房产
+##### (5) 获取所有房产
 
 ```javascript
 export async function getAllProperties() {
@@ -992,13 +1209,14 @@ export async function getAllProperties() {
 export async function getPropertyInfo(propertyAddress) {
     try {
         const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
-        const [id, i_address, area, value, share, balance] = await Promise.all([
+        const [id, i_address, area, value, share, availableShare, userBalance] = await Promise.all([
             contract.methods.id().call(),
             contract.methods.i_address().call(),
             contract.methods.area().call(),
             contract.methods.value().call(),
             contract.methods.share().call(),
-            contract.methods.balanceOf(address).call(),
+            contract.methods.getShare().call(),
+            contract.methods.balanceOf(currentAccount || TEST_ACCOUNTS[0].address).call(),
         ]);
 
         return {
@@ -1008,9 +1226,9 @@ export async function getPropertyInfo(propertyAddress) {
             area: Number(area),
             value: web3.utils.fromWei(value, 'ether'),
             share: Number(share),
-            availableShare: Number(await contract.methods.getShare().call()),
-            userShare: Number(balance),
-            // ...
+            availableShare: Number(availableShare),
+            userShare: Number(userBalance),
+            progress: Math.round(((Number(share) - Number(availableShare)) / Number(share)) * 100),
         };
     } catch (error) {
         console.error('获取房产信息失败:', error);
@@ -1022,41 +1240,60 @@ export async function getPropertyInfo(propertyAddress) {
 **技术要点**：
 - ✅ 并行调用：使用Promise.all同时获取多个数据
 - ✅ 单位转换：将wei转换为ether
+- ✅ 进度计算：自动计算认购进度百分比
 - ✅ 错误处理：捕获并记录异常
 
 ---
 
-#### 5.2.2 `frontend/src/App.jsx` - 路由配置
+#### 5.3.2 `frontend/src/App.jsx` - 路由配置
 
 **技术要点**：
 - React Router v6配置
 - 页面路由定义
 - 全局布局组件
+- 路由动画过渡
 
 ```jsx
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+
+function AnimatedRoutes() {
+    const location = useLocation();
+    const [isTransitioning, setIsTransitioning] = useState(false);
+
+    useEffect(() => {
+        setIsTransitioning(true);
+        const timer = setTimeout(() => setIsTransitioning(false), 300);
+        return () => clearTimeout(timer);
+    }, [location.pathname]);
+
+    return (
+        <div className={`relative min-h-[calc(100vh-120px)] transition-opacity duration-300 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
+            <Routes location={location}>
+                <Route path="/" element={<Home />} />
+                <Route path="/market" element={<Market />} />
+                <Route path="/assets" element={<Market />} />
+                <Route path="/marketplace" element={<Market />} />
+                <Route path="/portfolio" element={<Portfolio />} />
+                <Route path="/property/:id" element={<PropertyDetail />} />
+                <Route path="/add-property" element={<AddProperty />} />
+                <Route path="/admin" element={<Admin />} />
+                <Route path="/game" element={<Game />} />
+                <Route path="/news" element={<News />} />
+                <Route path="/notices" element={<Notices />} />
+            </Routes>
+        </div>
+    );
+}
 
 function App() {
     return (
-        <Router>
+        <BrowserRouter>
             <div className="min-h-screen bg-background">
                 <Header />
-                
-                <main>
-                    <Routes>
-                        <Route path="/" element={<Home />} />
-                        <Route path="/assets" element={<Assets />} />
-                        <Route path="/portfolio" element={<Portfolio />} />
-                        <Route path="/property/:id" element={<PropertyDetail />} />
-                        <Route path="/add-property" element={<AddProperty />} />
-                        <Route path="/admin" element={<Admin />} />
-                        <Route path="/game" element={<Game />} />
-                    </Routes>
-                </main>
-                
+                <AnimatedRoutes />
                 <Footer />
             </div>
-        </Router>
+        </BrowserRouter>
     );
 }
 ```
@@ -1065,10 +1302,12 @@ function App() {
 - ✅ 路由定义：使用Routes和Route组件
 - ✅ 动态路由：支持参数（如/property/:id）
 - ✅ 布局组件：Header和Footer在所有页面共享
+- ✅ 路由动画：页面切换时的过渡效果
+- ✅ 路由别名：多个路径指向同一页面
 
 ---
 
-#### 5.2.3 `frontend/vite.config.js` - Vite配置
+#### 5.3.3 `frontend/vite.config.js` - Vite配置
 
 **技术要点**：
 - Vite插件配置
@@ -1110,6 +1349,7 @@ export default defineConfig({
 | Hardhat | ^2.22.0 | 合约编译、测试、部署 | Ethereum开发环境 |
 | OpenZeppelin | ^5.6.0 | 安全合约库 | ERC20、Ownable等 |
 | Web3.js | ^4.16.0 | 区块链交互 | 前端与合约交互 |
+| ethers.js | ^6.16.0 | 以太坊交互 | 交易签名和广播 |
 
 ### 6.2 前端层
 
@@ -1119,7 +1359,6 @@ export default defineConfig({
 | Vite | ^5.4.21 | 构建工具 | 快速开发和构建 |
 | react-router-dom | ^6.20.0 | 路由管理 | 单页应用路由 |
 | TailwindCSS | ^3.4.19 | CSS框架 | 实用优先的CSS |
-| ethers.js | ^6.16.0 | 以太坊交互 | 交易签名和广播 |
 
 ### 6.3 工具链
 
@@ -1145,7 +1384,7 @@ export default defineConfig({
                                                        ▼
 ┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐
 │  部署上线阶段    │ <── │  联调测试阶段    │ <── │  代码审查阶段    │
-│  (陈杰+张宇晨)   │     │  (曾明伟协调)     │     │  (交叉审核)      │
+│  (陈杰+曾明伟)   │     │  (张宇晨协调)     │     │  (交叉审核)      │
 └──────────────────┘     └──────────────────┘     └──────────────────┘
 ```
 
@@ -1181,18 +1420,22 @@ export default defineConfig({
 | | TokenProxy | ✅ 完成 | 陈杰 | 100% |
 | | TokenFactory | ✅ 完成 | 陈杰 | 100% |
 | | 测试用例 | ⏳ 进行中 | 陈杰 | 70% |
-| **前端页面** | 首页 | ✅ 完成 | 张宇晨 | 100% |
+| **前端页面** | 首页（视频背景） | ✅ 完成 | 张宇晨 | 100% |
+| | 交易市场 | ✅ 完成 | 张宇晨 | 100% |
 | | 资产列表 | ✅ 完成 | 张宇晨 | 100% |
 | | 持仓管理 | ✅ 完成 | 张宇晨 | 100% |
-| | 房产详情 | ✅ 完成 | 张宇晨 | 100% |
+| | 房产详情（链上交易记录） | ✅ 完成 | 张宇晨 | 100% |
 | | 添加资产 | ✅ 完成 | 张宇晨 | 100% |
 | | 管理后台 | ✅ 完成 | 张宇晨 | 100% |
-| | 游戏模块 | ✅ 完成 | 张宇晨 | 100% |
+| | 游戏模块（拙政园寻宝） | ✅ 完成 | 张宇晨 | 100% |
 | **Web3集成** | 钱包连接 | ✅ 完成 | 曾明伟 | 100% |
+| | 账户切换 | ✅ 完成 | 曾明伟 | 100% |
 | | 购买份额 | ✅ 完成 | 曾明伟 | 100% |
 | | 赎回份额 | ✅ 完成 | 曾明伟 | 100% |
-| | 房主提现 | ✅ 完成 | 曾明伟 | 100% |
-| | 数据同步 | ✅ 完成 | 曾明伟 | 100% |
+| | 链上交易记录 | ✅ 完成 | 曾明伟 | 100% |
+| | 认购券系统 | ✅ 完成 | 曾明伟 | 100% |
+| **品牌设计** | 玉佩Logo（红色） | ✅ 完成 | 张宇晨 | 100% |
+| | Header/Footer同步 | ✅ 完成 | 张宇晨 | 100% |
 | **部署文档** | 部署脚本 | ✅ 完成 | 陈杰 | 100% |
 | | 启动指南 | ✅ 完成 | 曾明伟 | 100% |
 | | 运维文档 | ✅ 完成 | 曾明伟 | 100% |
@@ -1212,7 +1455,7 @@ export default defineConfig({
      20 ┤        ████████████████████████
         │        ████████████████████████
       0 ┼────────────────────────────────
-         智能合约   前端页面   Web3集成   部署文档
+         智能合约   前端页面   Web3集成   品牌设计   部署文档
 ```
 
 ---
@@ -1295,14 +1538,16 @@ VITE_TOKEN_FACTORY_ADDRESS=0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
 | **账户切换** | 支持测试账户切换，实时更新余额 | ✅ 完成 | `web3.js`, `Header.jsx` |
 | **网络监听** | 监听网络切换，自动重新初始化合约 | ✅ 完成 | `web3.js` |
 | **资产浏览** | 浏览平台所有房产资产列表 | ✅ 完成 | `Assets.jsx`, `TokenFactory` |
-| **份额购买** | 购买房产份额代币 | ✅ 完成 | `PropertyDetail.jsx`, `TokenProxy.buyShare` |
+| **交易市场** | 一级市场（认购）和二级市场（交易）切换 | ✅ 完成 | `Market.jsx` |
+| **份额购买** | 购买房产份额代币，支持认购券抵扣 | ✅ 完成 | `PropertyDetail.jsx`, `TokenProxy.buyShare` |
 | **份额赎回** | 赎回房产份额代币 | ✅ 完成 | `PropertyDetail.jsx`, `TokenProxy.transfer` |
 | **链上交易记录** | 从区块链获取并展示完整的交易历史 | ✅ 完成 | `PropertyDetail.jsx`, `web3.js`, `TokenProxy.Transfer` |
-| **持仓管理** | 查看个人持仓及收益 | ✅ 完成 | `Portfolio.jsx`, `TokenProxy.balanceOf` |
+| **持仓管理** | 查看个人持仓及收益（移除转让份额） | ✅ 完成 | `Portfolio.jsx`, `TokenProxy.balanceOf` |
 | **添加资产** | 发布新房产资产上链 | ✅ 完成 | `AddProperty.jsx`, `TokenFactory.addProperty` |
 | **房主提现** | 提取合约资金到房主钱包 | ✅ 完成 | `Admin.jsx`, `TokenProxy.withdraw` |
 | **合约管理** | 更新逻辑合约地址 | ✅ 完成 | `Admin.jsx`, `TokenFactory.update` |
-| **品牌Logo** | 红色玉佩造型Logo，含"古韵"文字 | ✅ 完成 | `Header.jsx`, `Footer.jsx` |
+| **品牌Logo** | 红色玉佩造型Logo，含"古韵"文字，支持跳转 | ✅ 完成 | `Header.jsx`, `Footer.jsx` |
+| **二级市场交易** | 挂单、购买、取消份额订单 | ✅ 完成 | `Marketplace.sol`, `Marketplace.jsx` |
 
 ### 10.2 辅助功能
 
@@ -1312,75 +1557,39 @@ VITE_TOKEN_FACTORY_ADDRESS=0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
 | 游戏模块 | 拙政园寻宝游戏，通关获得认购券 | ✅ 完成 |
 | 认购券系统 | 游戏获得的认购券可用于购买份额时抵扣ETH | ✅ 完成 |
 | 响应式布局 | 适配不同屏幕尺寸 | ✅ 完成 |
-| 动画效果 | 页面过渡和交互动画 | ✅ 完成 |
-| 日期更新 | 市场资讯和系统公告日期统一更新为2026年 | ✅ 完成 |
+| 导航优化 | 导航栏居中，移动端菜单优化 | ✅ 完成 |
 
 ---
 
-## 🛡️ 安全考虑
+## 📝 成员分工总结
 
-### 11.1 合约安全
+### 陈杰（智能合约工程师）
+**核心贡献**：
+- 设计并实现了基于代理模式和工厂模式的合约架构
+- 实现了完整的份额交易逻辑（购买、赎回、提现）
+- 设计并实现了Marketplace二级市场合约，支持份额订单簿交易
+- 确保合约安全性和可升级性
+- 编写部署脚本和测试框架
 
-| 风险点 | 风险等级 | 防护措施 |
-|--------|----------|----------|
-| 重入攻击 | 高 | 使用Checks-Effects-Interactions模式 |
-| 整数溢出 | 中 | Solidity 0.8+ 内置检查 |
-| 访问控制 | 高 | 使用Ownable修饰器 |
-| Gas消耗 | 中 | 优化函数调用次数 |
-| 合约升级 | 中 | 使用代理模式，谨慎更新 |
+### 张宇晨（前端开发工程师）
+**核心贡献**：
+- 设计并实现了古风风格的用户界面
+- 实现了所有页面组件和通用组件
+- 设计了红色玉佩Logo和品牌视觉
+- 实现了拙政园寻宝游戏和认购券系统
+- 优化了导航布局和移动端适配
 
-### 11.2 前端安全
-
-| 风险点 | 风险等级 | 防护措施 |
-|--------|----------|----------|
-| XSS攻击 | 高 | React自动转义，避免dangerouslySetInnerHTML |
-| CSRF攻击 | 中 | 使用CSRF token |
-| 输入验证 | 中 | 前端+合约双重验证 |
-| 敏感信息泄露 | 高 | 不存储私钥，使用环境变量 |
-| 钓鱼攻击 | 中 | 验证合约地址白名单 |
-
-### 11.3 运维安全
-
-| 风险点 | 风险等级 | 防护措施 |
-|--------|----------|----------|
-| 私钥管理 | 高 | 使用硬件钱包或密钥托管服务 |
-| 网络攻击 | 中 | 使用HTTPS，部署防火墙 |
-| 数据备份 | 中 | 定期备份合约数据 |
-| 监控告警 | 中 | 配置链上监控和告警 |
+### 曾明伟（全栈/Web3工程师）
+**核心贡献**：
+- 集成Web3.js和ethers.js实现区块链交互
+- 实现钱包连接和账户管理功能
+- 封装了完整的交易处理逻辑
+- 集成Marketplace二级市场合约，实现订单创建、购买、取消功能
+- 实现链上交易记录获取和解析
+- 配置Vite和TailwindCSS环境
 
 ---
 
-## 📝 总结
-
-### 12.1 项目成果
-
-本项目成功实现了一个基于区块链的房地产份额交易平台，具备以下特点：
-
-- **技术架构**：采用代理模式+工厂模式的合约架构，实现代码复用和可升级性
-- **功能完整**：支持资产上链、份额交易、持仓管理、房主提现等核心功能
-- **用户体验**：响应式设计，支持移动端和桌面端
-- **安全性**：多层安全防护，防止常见攻击
-
-### 12.2 团队贡献
-
-| 成员 | 贡献内容 |
-|------|----------|
-| **陈杰** | 设计并实现智能合约架构，包括TokenLogic、TokenProxy、TokenFactory三个核心合约 |
-| **张宇晨** | 开发前端页面和组件，实现用户界面和交互逻辑 |
-| **曾明伟** | 集成Web3.js和ethers.js，实现区块链交互和交易处理 |
-
-### 12.3 未来规划
-
-- ✅ 完成测试用例编写
-- ✅ 完善部署文档
-- ⏳ 集成真实钱包（MetaMask）
-- ⏳ 部署到测试网络（Goerli/Sepolia）
-- ⏳ 优化用户体验和性能
-
----
-
-**项目名称**：古韵资产数字化平台  
-**团队成员**：陈杰（智能合约）、张宇晨（前端开发）、曾明伟（全栈/Web3）  
-**日期**：2026年6月  
-**版本**：v1.1.0  
-**文档版本**：v1.2（包含链上交易记录、品牌Logo更新、账户切换功能）
+**报告版本**: v2.1  
+**最后更新**: 2026年6月  
+**团队**: 古韵资产数字化平台开发团队

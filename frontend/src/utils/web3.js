@@ -4,6 +4,15 @@ import { ethers } from 'ethers';
 const CONTRACT_ADDRESSES = {
   tokenFactory: '0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512',
   tokenLogic: '0x5FbDB2315678afecb367f032d93F642f64180aa3',
+  marketplace: '0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0',
+};
+
+const ROI_CONFIG = {
+  platformFeeRate: 0.02, 
+  estimatedGasCost: 0.001, 
+  gasPriceGwei: 20,
+  dividendRate: 0.05, 
+  fundOpportunityCostRate: 0.03, 
 };
 
 const TOKEN_FACTORY_ABI = [
@@ -27,14 +36,33 @@ const TOKEN_PROXY_ABI = [
   { inputs: [], name: 'symbol', outputs: [{ name: '', type: 'string' }], type: 'function', stateMutability: 'view' },
   { inputs: [], name: 'templateAddress', outputs: [{ name: '', type: 'address' }], type: 'function', stateMutability: 'view' },
   { inputs: [], name: 'value', outputs: [{ name: '', type: 'uint256' }], type: 'function', stateMutability: 'view' },
+  { inputs: [], name: 'isActive', outputs: [{ name: '', type: 'bool' }], type: 'function', stateMutability: 'view' },
   { inputs: [{ name: '_owner', type: 'address' }], name: 'balanceOf', outputs: [{ name: '', type: 'uint256' }], type: 'function', stateMutability: 'view' },
   { inputs: [], name: 'getShare', outputs: [{ name: '', type: 'uint256' }], type: 'function', stateMutability: 'view' },
   { inputs: [{ name: '_to', type: 'address' }], name: 'buyShare', outputs: [], type: 'function', stateMutability: 'payable' },
+  { inputs: [{ name: 'amount', type: 'uint256' }], name: 'redeemShare', outputs: [], type: 'function', stateMutability: 'nonpayable' },
   { inputs: [{ name: '_owner', type: 'address' }, { name: 'amount', type: 'uint256' }], name: 'setShare', outputs: [], type: 'function', stateMutability: 'payable' },
   { inputs: [{ name: '_to', type: 'address' }, { name: '_value', type: 'uint256' }], name: 'transfer', outputs: [{ name: '', type: 'bool' }], type: 'function', stateMutability: 'nonpayable' },
+  { inputs: [{ name: '_spender', type: 'address' }, { name: '_value', type: 'uint256' }], name: 'approve', outputs: [{ name: '', type: 'bool' }], type: 'function', stateMutability: 'nonpayable' },
+  { inputs: [{ name: '_owner', type: 'address' }, { name: '_spender', type: 'address' }], name: 'allowance', outputs: [{ name: '', type: 'uint256' }], type: 'function', stateMutability: 'view' },
   { inputs: [], name: 'withdraw', outputs: [], type: 'function', stateMutability: 'nonpayable' },
   { inputs: [{ name: '_new', type: 'address' }], name: 'update', outputs: [], type: 'function', stateMutability: 'nonpayable' },
   { anonymous: false, inputs: [{ indexed: true, name: 'from', type: 'address' }, { indexed: true, name: 'to', type: 'address' }, { indexed: false, name: 'value', type: 'uint256' }], name: 'Transfer', type: 'event' },
+];
+
+const MARKETPLACE_ABI = [
+  { inputs: [], name: 'constructor', type: 'constructor' },
+  { inputs: [], name: 'orderCounter', outputs: [{ name: '', type: 'uint256' }], type: 'function', stateMutability: 'view' },
+  { inputs: [{ name: '', type: 'uint256' }], name: 'orders', outputs: [{ name: 'orderId', type: 'uint256' }, { name: 'seller', type: 'address' }, { name: 'propertyAddress', type: 'address' }, { name: 'shareAmount', type: 'uint256' }, { name: 'pricePerShare', type: 'uint256' }, { name: 'isActive', type: 'bool' }, { name: 'createdAt', type: 'uint256' }], type: 'function', stateMutability: 'view' },
+  { inputs: [{ name: 'propertyAddress', type: 'address' }, { name: 'shareAmount', type: 'uint256' }, { name: 'pricePerShare', type: 'uint256' }], name: 'createOrder', outputs: [], type: 'function', stateMutability: 'nonpayable' },
+  { inputs: [{ name: 'orderId', type: 'uint256' }], name: 'buyOrder', outputs: [], type: 'function', stateMutability: 'payable' },
+  { inputs: [{ name: 'orderId', type: 'uint256' }], name: 'cancelOrder', outputs: [], type: 'function', stateMutability: 'nonpayable' },
+  { inputs: [], name: 'getActiveOrders', outputs: [{ name: '', type: 'tuple[]', components: [{ name: 'orderId', type: 'uint256' }, { name: 'seller', type: 'address' }, { name: 'propertyAddress', type: 'address' }, { name: 'shareAmount', type: 'uint256' }, { name: 'pricePerShare', type: 'uint256' }, { name: 'isActive', type: 'bool' }, { name: 'createdAt', type: 'uint256' }] }], type: 'function', stateMutability: 'view' },
+  { inputs: [{ name: 'propertyAddress', type: 'address' }], name: 'getOrdersByProperty', outputs: [{ name: '', type: 'tuple[]', components: [{ name: 'orderId', type: 'uint256' }, { name: 'seller', type: 'address' }, { name: 'propertyAddress', type: 'address' }, { name: 'shareAmount', type: 'uint256' }, { name: 'pricePerShare', type: 'uint256' }, { name: 'isActive', type: 'bool' }, { name: 'createdAt', type: 'uint256' }] }], type: 'function', stateMutability: 'view' },
+  { inputs: [{ name: 'seller', type: 'address' }], name: 'getOrdersBySeller', outputs: [{ name: '', type: 'tuple[]', components: [{ name: 'orderId', type: 'uint256' }, { name: 'seller', type: 'address' }, { name: 'propertyAddress', type: 'address' }, { name: 'shareAmount', type: 'uint256' }, { name: 'pricePerShare', type: 'uint256' }, { name: 'isActive', type: 'bool' }, { name: 'createdAt', type: 'uint256' }] }], type: 'function', stateMutability: 'view' },
+  { anonymous: false, inputs: [{ indexed: true, name: 'orderId', type: 'uint256' }, { indexed: true, name: 'seller', type: 'address' }, { indexed: true, name: 'propertyAddress', type: 'address' }, { name: 'shareAmount', type: 'uint256' }, { name: 'pricePerShare', type: 'uint256' }], name: 'OrderCreated', type: 'event' },
+  { anonymous: false, inputs: [{ indexed: true, name: 'orderId', type: 'uint256' }, { indexed: true, name: 'buyer', type: 'address' }, { name: 'shareAmount', type: 'uint256' }, { name: 'totalPrice', type: 'uint256' }], name: 'OrderFilled', type: 'event' },
+  { anonymous: false, inputs: [{ indexed: true, name: 'orderId', type: 'uint256' }, { indexed: true, name: 'seller', type: 'address' }], name: 'OrderCancelled', type: 'event' },
 ];
 
 let web3;
@@ -187,6 +215,10 @@ async function initContracts() {
     contracts.tokenFactory = new web3.eth.Contract(
       TOKEN_FACTORY_ABI,
       CONTRACT_ADDRESSES.tokenFactory
+    );
+    contracts.marketplace = new web3.eth.Contract(
+      MARKETPLACE_ABI,
+      CONTRACT_ADDRESSES.marketplace
     );
     console.log('合约初始化成功');
   } catch (error) {
@@ -458,6 +490,22 @@ export async function buyShare(propertyAddress, amount, options) {
     console.log('选项:', options);
 
     const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
+    
+    const contractBalance = await web3.eth.getBalance(propertyAddress);
+    console.log('合约ETH余额:', contractBalance);
+    
+    const contractShareBalance = await contract.methods.balanceOf(propertyAddress).call();
+    console.log('合约份额余额:', contractShareBalance);
+    
+    const userShareBalance = await contract.methods.balanceOf(currentAccount).call();
+    console.log('用户份额余额:', userShareBalance);
+    
+    const value = await contract.methods.value().call();
+    const share = await contract.methods.share().call();
+    console.log('房产估值:', value);
+    console.log('总份额:', share);
+    console.log('单价:', value / share);
+
     const data = contract.methods.buyShare(currentAccount).encodeABI();
     
     console.log('交易数据:', data);
@@ -561,7 +609,17 @@ export async function redeemShare(propertyAddress, amount) {
   if (!web3) throw new Error('Web3未初始化');
 
   const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
-  const data = contract.methods.transfer(propertyAddress, amount).encodeABI();
+  
+  const isActive = await contract.methods.isActive().call();
+  console.log('=== redeemShare 调试 ===');
+  console.log('房产状态 isActive:', isActive);
+  console.log('赎回数量:', amount);
+  
+  if (!isActive) {
+    throw new Error('房产已下架，无法赎回');
+  }
+  
+  const data = contract.methods.redeemShare(amount).encodeABI();
   
   const nonce = await web3.eth.getTransactionCount(currentAccount);
   const estimatedGas = await web3.eth.estimateGas({
@@ -599,6 +657,12 @@ export async function withdraw(propertyAddress) {
   if (!web3) throw new Error('Web3未初始化');
 
   const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
+  
+  console.log('=== withdraw 调试 ===');
+  console.log('提现前 - 检查 isActive 状态');
+  const beforeActive = await contract.methods.isActive().call();
+  console.log('提现前 isActive:', beforeActive);
+  
   const data = contract.methods.withdraw().encodeABI();
   
   const nonce = await web3.eth.getTransactionCount(currentAccount);
@@ -983,6 +1047,307 @@ export function syncUserAddedToPortfolio() {
   return portfolio;
 }
 
+export async function approveShare(propertyAddress, amount) {
+  if (!currentAccount) throw new Error('请先连接账户');
+  if (!web3) throw new Error('Web3未初始化');
+
+  try {
+    console.log('=== approveShare 调试 ===');
+    console.log('当前账户:', currentAccount);
+    console.log('房产合约地址:', propertyAddress);
+    console.log('授权数量:', amount);
+
+    const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
+    const data = contract.methods.approve(CONTRACT_ADDRESSES.marketplace, amount).encodeABI();
+    
+    const nonce = await web3.eth.getTransactionCount(currentAccount);
+    const estimatedGas = await web3.eth.estimateGas({
+      from: currentAccount,
+      to: propertyAddress,
+      data: data,
+    });
+
+    const account = TEST_ACCOUNTS.find(acc => acc.address === currentAccount);
+    if (!account) {
+      throw new Error('找不到账户私钥');
+    }
+
+    const wallet = new ethers.Wallet(account.privateKey);
+
+    const ethersTx = {
+      to: propertyAddress,
+      data: data,
+      value: 0,
+      gasLimit: BigInt(Number(estimatedGas) + 100000),
+      nonce: BigInt(nonce),
+      chainId: BigInt(await web3.eth.net.getId()),
+      maxFeePerGas: ethers.parseUnits('20', 'gwei'),
+      maxPriorityFeePerGas: ethers.parseUnits('5', 'gwei'),
+    };
+
+    const signedTx = await wallet.signTransaction(ethersTx);
+    const tx = await web3.eth.sendSignedTransaction(signedTx);
+    console.log('授权成功:', tx.transactionHash);
+
+    return tx;
+  } catch (error) {
+    console.error('=== approveShare 错误 ===');
+    console.error('错误消息:', error.message);
+    throw new Error('授权失败: ' + (error.message || '未知错误'));
+  }
+}
+
+export async function createOrder(propertyAddress, shareAmount, pricePerShare) {
+  if (!currentAccount) throw new Error('请先连接账户');
+  if (!web3) throw new Error('Web3未初始化');
+
+  try {
+    console.log('=== createOrder 调试 ===');
+    console.log('当前账户:', currentAccount);
+    console.log('房产合约地址:', propertyAddress);
+    console.log('挂单数量:', shareAmount, typeof shareAmount);
+    console.log('单价(wei):', pricePerShare, typeof pricePerShare);
+    console.log('marketplace合约:', contracts.marketplace);
+
+    const data = contracts.marketplace.methods
+      .createOrder(propertyAddress, shareAmount, pricePerShare)
+      .encodeABI();
+
+    const nonce = await web3.eth.getTransactionCount(currentAccount);
+    const estimatedGas = await web3.eth.estimateGas({
+      from: currentAccount,
+      to: CONTRACT_ADDRESSES.marketplace,
+      data: data,
+    });
+
+    const account = TEST_ACCOUNTS.find(acc => acc.address === currentAccount);
+    if (!account) {
+      throw new Error('找不到账户私钥');
+    }
+
+    const wallet = new ethers.Wallet(account.privateKey);
+
+    const ethersTx = {
+      to: CONTRACT_ADDRESSES.marketplace,
+      data: data,
+      value: 0,
+      gasLimit: BigInt(Number(estimatedGas) + 100000),
+      nonce: BigInt(nonce),
+      chainId: BigInt(await web3.eth.net.getId()),
+      maxFeePerGas: ethers.parseUnits('20', 'gwei'),
+      maxPriorityFeePerGas: ethers.parseUnits('5', 'gwei'),
+    };
+
+    const signedTx = await wallet.signTransaction(ethersTx);
+    const tx = await web3.eth.sendSignedTransaction(signedTx);
+    console.log('挂单成功:', tx.transactionHash);
+
+    return tx;
+  } catch (error) {
+    console.error('=== createOrder 错误 ===');
+    console.error('错误消息:', error.message);
+    throw new Error('挂单失败: ' + (error.message || '未知错误'));
+  }
+}
+
+export async function buyOrder(orderId) {
+  if (!currentAccount) throw new Error('请先连接账户');
+  if (!web3) throw new Error('Web3未初始化');
+
+  try {
+    console.log('=== buyOrder 调试 ===');
+    console.log('当前账户:', currentAccount);
+    console.log('订单ID:', orderId);
+
+    const order = await contracts.marketplace.methods.orders(orderId).call();
+    console.log('订单信息:', order);
+    
+    const shareAmount = parseInt(order.shareAmount);
+    const pricePerShare = parseInt(order.pricePerShare);
+    
+    if (isNaN(shareAmount) || isNaN(pricePerShare)) {
+      throw new Error(`无效的订单数据: shareAmount=${order.shareAmount}, pricePerShare=${order.pricePerShare}`);
+    }
+    
+    const totalPrice = BigInt(shareAmount) * BigInt(pricePerShare);
+    console.log('总价(wei):', totalPrice.toString());
+
+    const data = contracts.marketplace.methods.buyOrder(orderId).encodeABI();
+
+    const nonce = await web3.eth.getTransactionCount(currentAccount);
+    const estimatedGas = await web3.eth.estimateGas({
+      from: currentAccount,
+      to: CONTRACT_ADDRESSES.marketplace,
+      data: data,
+      value: totalPrice.toString(),
+    });
+
+    const account = TEST_ACCOUNTS.find(acc => acc.address === currentAccount);
+    if (!account) {
+      throw new Error('找不到账户私钥');
+    }
+
+    const wallet = new ethers.Wallet(account.privateKey);
+
+    const ethersTx = {
+      to: CONTRACT_ADDRESSES.marketplace,
+      data: data,
+      value: totalPrice,
+      gasLimit: BigInt(Number(estimatedGas) + 100000),
+      nonce: BigInt(nonce),
+      chainId: BigInt(await web3.eth.net.getId()),
+      maxFeePerGas: ethers.parseUnits('20', 'gwei'),
+      maxPriorityFeePerGas: ethers.parseUnits('5', 'gwei'),
+    };
+
+    const signedTx = await wallet.signTransaction(ethersTx);
+    const tx = await web3.eth.sendSignedTransaction(signedTx);
+    console.log('购买成功:', tx.transactionHash);
+
+    return tx;
+  } catch (error) {
+    console.error('=== buyOrder 错误 ===');
+    console.error('错误消息:', error.message);
+    throw new Error('购买失败: ' + (error.message || '未知错误'));
+  }
+}
+
+export async function cancelOrder(orderId) {
+  if (!currentAccount) throw new Error('请先连接账户');
+  if (!web3) throw new Error('Web3未初始化');
+
+  try {
+    console.log('=== cancelOrder 调试 ===');
+    console.log('当前账户:', currentAccount);
+    console.log('订单ID:', orderId);
+
+    const data = contracts.marketplace.methods.cancelOrder(orderId).encodeABI();
+
+    const nonce = await web3.eth.getTransactionCount(currentAccount);
+    const estimatedGas = await web3.eth.estimateGas({
+      from: currentAccount,
+      to: CONTRACT_ADDRESSES.marketplace,
+      data: data,
+    });
+
+    const account = TEST_ACCOUNTS.find(acc => acc.address === currentAccount);
+    if (!account) {
+      throw new Error('找不到账户私钥');
+    }
+
+    const wallet = new ethers.Wallet(account.privateKey);
+
+    const ethersTx = {
+      to: CONTRACT_ADDRESSES.marketplace,
+      data: data,
+      value: 0,
+      gasLimit: BigInt(Number(estimatedGas) + 100000),
+      nonce: BigInt(nonce),
+      chainId: BigInt(await web3.eth.net.getId()),
+      maxFeePerGas: ethers.parseUnits('20', 'gwei'),
+      maxPriorityFeePerGas: ethers.parseUnits('5', 'gwei'),
+    };
+
+    const signedTx = await wallet.signTransaction(ethersTx);
+    const tx = await web3.eth.sendSignedTransaction(signedTx);
+    console.log('撤单成功:', tx.transactionHash);
+
+    return tx;
+  } catch (error) {
+    console.error('=== cancelOrder 错误 ===');
+    console.error('错误消息:', error.message);
+    throw new Error('撤单失败: ' + (error.message || '未知错误'));
+  }
+}
+
+export async function getActiveOrders() {
+  if (!contracts.marketplace) return [];
+  
+  try {
+    console.log('=== getActiveOrders 调试 ===');
+    const orders = await contracts.marketplace.methods.getActiveOrders().call();
+    console.log('原始订单数据:', orders);
+    console.log('原始订单isActive值:', orders[0]?.isActive, typeof orders[0]?.isActive);
+    
+    const parsedOrders = orders.map((order, index) => {
+      const parsed = {
+        orderId: parseInt(order.orderId),
+        seller: order.seller,
+        propertyAddress: order.propertyAddress,
+        shareAmount: parseInt(order.shareAmount),
+        pricePerShare: parseInt(order.pricePerShare),
+        isActive: order.isActive,
+        createdAt: parseInt(order.createdAt),
+      };
+      console.log(`订单${index}: orderId=${parsed.orderId}(NaN=${isNaN(parsed.orderId)}), isActive=${parsed.isActive}(type=${typeof parsed.isActive})`);
+      return parsed;
+    });
+    
+    console.log('解析后的订单:', parsedOrders);
+    
+    const filtered = parsedOrders.filter(order => !isNaN(order.orderId) && order.isActive);
+    console.log('过滤后的订单:', filtered);
+    
+    return filtered;
+  } catch (error) {
+    console.error('获取挂单失败:', error);
+    return [];
+  }
+}
+
+export async function getOrdersByProperty(propertyAddress) {
+  if (!contracts.marketplace) return [];
+  
+  try {
+    const orders = await contracts.marketplace.methods.getOrdersByProperty(propertyAddress).call();
+    return orders.map(order => ({
+      orderId: parseInt(order.orderId),
+      seller: order.seller,
+      propertyAddress: order.propertyAddress,
+      shareAmount: parseInt(order.shareAmount),
+      pricePerShare: parseInt(order.pricePerShare),
+      isActive: order.isActive,
+      createdAt: parseInt(order.createdAt),
+    }));
+  } catch (error) {
+    console.error('获取房产挂单失败:', error);
+    return [];
+  }
+}
+
+export async function getOrdersBySeller(seller) {
+  if (!contracts.marketplace) return [];
+  
+  try {
+    const orders = await contracts.marketplace.methods.getOrdersBySeller(seller).call();
+    return orders.map(order => ({
+      orderId: parseInt(order.orderId),
+      seller: order.seller,
+      propertyAddress: order.propertyAddress,
+      shareAmount: parseInt(order.shareAmount),
+      pricePerShare: parseInt(order.pricePerShare),
+      isActive: order.isActive,
+      createdAt: parseInt(order.createdAt),
+    })).filter(order => !isNaN(order.orderId) && order.isActive);
+  } catch (error) {
+    console.error('获取用户挂单失败:', error);
+    return [];
+  }
+}
+
+export async function getAllowance(propertyAddress, owner) {
+  if (!web3) return '0';
+  
+  try {
+    const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
+    const allowance = await contract.methods.allowance(owner, CONTRACT_ADDRESSES.marketplace).call();
+    return allowance;
+  } catch (error) {
+    console.error('获取授权失败:', error);
+    return '0';
+  }
+}
+
 export function getPropertyById(propertyId) {
   const userAddedProperties = getUserAddedProperties();
   const defaultProperties = {
@@ -1140,4 +1505,196 @@ export function getPropertyById(propertyId) {
   }
   
   return allProperties[propertyId];
+}
+
+export async function getMarketPrice(propertyAddress) {
+  if (!contracts.marketplace) return null;
+  
+  try {
+    const orders = await contracts.marketplace.methods.getOrdersByProperty(propertyAddress).call();
+    if (!orders || orders.length === 0) return null;
+    
+    const activeOrders = orders.filter(order => order.isActive);
+    if (activeOrders.length === 0) return null;
+    
+    const prices = activeOrders.map(order => parseInt(order.pricePerShare));
+    return Math.min(...prices);
+  } catch (error) {
+    console.error('获取市场价格失败:', error);
+    return null;
+  }
+}
+
+export async function calculatePortfolioReturn() {
+  if (!currentAccount || !web3) {
+    return { 
+      roi: 0, 
+      capitalGain: 0, 
+      holdingIncome: 0, 
+      totalTransactionCost: 0,
+      fundOpportunityCost: 0,
+      netProfit: 0,
+      totalValue: 0, 
+      costBasis: 0,
+      gasCost: 0,
+      platformFee: 0,
+      hasMarketData: false, 
+      hasShares: false 
+    };
+  }
+  
+  try {
+    const allProperties = await getAllProperties();
+    const ownerProperties = await getOwnerProperties(currentAccount);
+    
+    const allPropertyAddresses = new Set();
+    allProperties.forEach(p => allPropertyAddresses.add(p.address));
+    ownerProperties.forEach(p => allPropertyAddresses.add(p.address));
+    
+    const activeOrders = await getActiveOrders();
+    activeOrders.forEach(order => allPropertyAddresses.add(order.propertyAddress));
+    
+    let totalCapitalGain = 0;
+    let totalHoldingIncome = 0;
+    let totalTransactionCost = 0;
+    let totalFundOpportunityCost = 0;
+    let totalCostBasis = 0;
+    let totalMarketValue = 0;
+    let totalGasCost = 0;
+    let totalPlatformFee = 0;
+    let hasMarketData = false;
+    let hasShares = false;
+    
+    for (const address of allPropertyAddresses) {
+      const propertyInfo = await getPropertyInfo(address);
+      if (!propertyInfo) continue;
+      
+      const userShare = parseInt(propertyInfo.userShare);
+      if (userShare <= 0) continue;
+      
+      hasShares = true;
+      
+      const marketPrice = await getMarketPrice(address);
+      const valuationPrice = parseFloat(propertyInfo.value) / propertyInfo.share;
+      
+      const secondaryPrice = marketPrice ? marketPrice / 1e18 : valuationPrice;
+      const primaryPrice = valuationPrice;
+      
+      const capitalGain = (secondaryPrice - primaryPrice) * userShare;
+      
+      const holdingIncome = primaryPrice * userShare * ROI_CONFIG.dividendRate;
+      
+      const platformFee = secondaryPrice * userShare * ROI_CONFIG.platformFeeRate;
+      const gasCost = ROI_CONFIG.estimatedGasCost;
+      const transactionCost = platformFee + gasCost;
+      
+      const fundOpportunityCost = primaryPrice * userShare * ROI_CONFIG.fundOpportunityCostRate;
+      
+      const costBasis = primaryPrice * userShare;
+      const marketValue = secondaryPrice * userShare;
+      
+      totalCapitalGain += capitalGain;
+      totalHoldingIncome += holdingIncome;
+      totalTransactionCost += transactionCost;
+      totalFundOpportunityCost += fundOpportunityCost;
+      totalCostBasis += costBasis;
+      totalMarketValue += marketValue;
+      totalGasCost += gasCost;
+      totalPlatformFee += platformFee;
+      
+      if (marketPrice) {
+        hasMarketData = true;
+      }
+    }
+    
+    const netProfit = totalCapitalGain + totalHoldingIncome - totalTransactionCost;
+    const totalCost = totalCostBasis + totalFundOpportunityCost;
+    const roi = totalCost > 0 ? (netProfit / totalCost * 100) : 0;
+    
+    return {
+      roi,
+      capitalGain: totalCapitalGain,
+      holdingIncome: totalHoldingIncome,
+      totalTransactionCost,
+      fundOpportunityCost: totalFundOpportunityCost,
+      netProfit,
+      totalValue: totalMarketValue,
+      costBasis: totalCostBasis,
+      gasCost: totalGasCost,
+      platformFee: totalPlatformFee,
+      hasMarketData,
+      hasShares
+    };
+  } catch (error) {
+    console.error('计算综合收益率失败:', error);
+    return { 
+      roi: 0, 
+      capitalGain: 0, 
+      holdingIncome: 0, 
+      totalTransactionCost: 0,
+      fundOpportunityCost: 0,
+      netProfit: 0,
+      totalValue: 0, 
+      costBasis: 0,
+      gasCost: 0,
+      platformFee: 0,
+      hasMarketData: false, 
+      hasShares: false 
+    };
+  }
+}
+
+export async function calculatePropertyReturn(propertyAddress) {
+  if (!currentAccount || !web3) {
+    return { roi: 0, capitalGain: 0, holdingIncome: 0, transactionCost: 0, fundOpportunityCost: 0, netProfit: 0, currentValue: 0, costBasis: 0, gasCost: 0, platformFee: 0, hasMarketData: false };
+  }
+  
+  try {
+    const propertyInfo = await getPropertyInfo(propertyAddress);
+    if (!propertyInfo || !propertyInfo.userShare || propertyInfo.userShare === '0') {
+      return { roi: 0, capitalGain: 0, holdingIncome: 0, transactionCost: 0, fundOpportunityCost: 0, netProfit: 0, currentValue: 0, costBasis: 0, gasCost: 0, platformFee: 0, hasMarketData: false };
+    }
+    
+    const userShare = parseInt(propertyInfo.userShare);
+    if (userShare <= 0) {
+      return { roi: 0, capitalGain: 0, holdingIncome: 0, transactionCost: 0, fundOpportunityCost: 0, netProfit: 0, currentValue: 0, costBasis: 0, gasCost: 0, platformFee: 0, hasMarketData: false };
+    }
+    
+    const marketPrice = await getMarketPrice(propertyAddress);
+    const valuationPrice = parseFloat(propertyInfo.value) / propertyInfo.share;
+    
+    const secondaryPrice = marketPrice ? marketPrice / 1e18 : valuationPrice;
+    const primaryPrice = valuationPrice;
+    
+    const capitalGain = (secondaryPrice - primaryPrice) * userShare;
+    const holdingIncome = primaryPrice * userShare * ROI_CONFIG.dividendRate;
+    const platformFee = secondaryPrice * userShare * ROI_CONFIG.platformFeeRate;
+    const gasCost = ROI_CONFIG.estimatedGasCost;
+    const transactionCost = platformFee + gasCost;
+    const fundOpportunityCost = primaryPrice * userShare * ROI_CONFIG.fundOpportunityCostRate;
+    
+    const costBasis = primaryPrice * userShare;
+    const currentValue = secondaryPrice * userShare;
+    const netProfit = capitalGain + holdingIncome - transactionCost;
+    const totalCost = costBasis + fundOpportunityCost;
+    const hasMarketData = !!marketPrice;
+    const roi = totalCost > 0 ? (netProfit / totalCost * 100) : 0;
+    
+    return {
+      roi,
+      capitalGain,
+      holdingIncome,
+      transactionCost,
+      fundOpportunityCost,
+      netProfit,
+      currentValue,
+      costBasis,
+      gasCost,
+      platformFee,
+      hasMarketData
+    };
+  } catch (error) {
+    console.error('计算房产ROI失败:', error);
+    return { roi: 0, currentValue: 0, costBasis: 0, netProfit: 0, gasCost: 0, platformFee: 0, hasMarketData: false };
+  }
 }

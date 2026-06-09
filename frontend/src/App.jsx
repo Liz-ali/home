@@ -9,6 +9,8 @@ import AddProperty from './pages/AddProperty';
 import PropertyDetail from './pages/PropertyDetail';
 import Admin from './pages/Admin';
 import Game from './pages/Game';
+import Marketplace from './pages/Marketplace';
+import Market from './pages/Market';
 
 function News() {
   return (
@@ -140,7 +142,9 @@ function AnimatedRoutes() {
     <div className={`relative min-h-[calc(100vh-120px)] transition-opacity duration-300 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
       <Routes location={location}>
         <Route path="/" element={<Home />} />
-        <Route path="/assets" element={<Assets />} />
+        <Route path="/market" element={<Market />} />
+        <Route path="/assets" element={<Market />} />
+        <Route path="/marketplace" element={<Market />} />
         <Route path="/news" element={<News />} />
         <Route path="/portfolio" element={<Portfolio />} />
         <Route path="/notices" element={<Notices />} />

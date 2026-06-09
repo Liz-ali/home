@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { getCurrentAccount, connectWallet, getOwnerProperties, getAllProperties, getPropertyInfo } from '../utils/web3';
+import { Link, useNavigate } from 'react-router-dom';
+import { getCurrentAccount, connectWallet, getOwnerProperties, getAllProperties, getPropertyInfo, calculatePortfolioReturn, calculatePropertyReturn } from '../utils/web3';
 
 const propertyImages = {
   FR001: 'https://images.unsplash.com/photo-1545569341-9eb8b30979d9?w=400&h=200&fit=crop',
@@ -15,7 +15,19 @@ function Portfolio() {
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [totalValue, setTotalValue] = useState(0);
+  const [roi, setRoi] = useState(0);
+  const [capitalGain, setCapitalGain] = useState(0);
+  const [holdingIncome, setHoldingIncome] = useState(0);
+  const [transactionCost, setTransactionCost] = useState(0);
+  const [fundOpportunityCost, setFundOpportunityCost] = useState(0);
+  const [netProfit, setNetProfit] = useState(0);
+  const [gasCost, setGasCost] = useState(0);
+  const [platformFee, setPlatformFee] = useState(0);
+  const [hasShares, setHasShares] = useState(false);
+  const [hasMarketData, setHasMarketData] = useState(false);
+  const [portfolioData, setPortfolioData] = useState([]);
   const account = getCurrentAccount();
+  const navigate = useNavigate();
 
   useEffect(() => {
     loadPortfolio();
@@ -38,35 +50,48 @@ function Portfolio() {
         const unique = Object.values(uniqueMap);
         
         const finalProps = [];
+        const portfolioData = [];
         for (const prop of unique) {
           const fullInfo = await getPropertyInfo(prop.address);
           if (fullInfo) {
+            const returnInfo = await calculatePropertyReturn(prop.address);
             finalProps.push({
               ...fullInfo,
               address: prop.address,
               image: propertyImages[fullInfo.id] || propertyImages.FR001,
+              roi: returnInfo.roi,
+              netProfit: returnInfo.netProfit,
             });
+            if (fullInfo.userShare && parseInt(fullInfo.userShare) > 0) {
+              portfolioData.push({
+                ...fullInfo,
+                address: prop.address,
+                ...returnInfo,
+              });
+            }
           }
         }
         setProperties(finalProps);
-        calculateTotalValue(finalProps);
+        setPortfolioData(portfolioData);
+        
+        const portfolioReturn = await calculatePortfolioReturn();
+        setTotalValue(portfolioReturn.totalValue);
+        setRoi(portfolioReturn.roi);
+        setCapitalGain(portfolioReturn.capitalGain);
+        setHoldingIncome(portfolioReturn.holdingIncome);
+        setTransactionCost(portfolioReturn.totalTransactionCost);
+        setFundOpportunityCost(portfolioReturn.fundOpportunityCost);
+        setNetProfit(portfolioReturn.netProfit);
+        setGasCost(portfolioReturn.gasCost);
+        setPlatformFee(portfolioReturn.platformFee);
+        setHasShares(portfolioReturn.hasShares);
+        setHasMarketData(portfolioReturn.hasMarketData);
       }
     } catch (error) {
       console.error('Load portfolio error:', error);
       setProperties([]);
     }
     setLoading(false);
-  };
-
-  const calculateTotalValue = (props) => {
-    let total = 0;
-    props.forEach((prop) => {
-      if (prop.share && prop.value && prop.userShare) {
-        const perShareValue = parseFloat(prop.value) / prop.share;
-        total += perShareValue * prop.userShare;
-      }
-    });
-    setTotalValue(total);
   };
 
   const handleConnect = async () => {
@@ -81,7 +106,11 @@ function Portfolio() {
   };
 
   const handleTransfer = (property) => {
-    alert(`转让份额: ${property.propertyAddress}`);
+    if (property.userShare && property.userShare > 0) {
+      navigate(`/market?tab=secondary&propertyId=${property.id}&shareAmount=${property.userShare}`);
+    } else {
+      alert('您当前没有持有该资产的份额，无法转让');
+    }
   };
 
   if (!account) {
@@ -130,11 +159,44 @@ function Portfolio() {
             <p className="text-white/70 text-sm mt-2">持仓份额: {properties.reduce((sum, p) => sum + (p.userShare || 0), 0)} 份</p>
           </div>
           <div className="text-right">
-            <div className="bg-white/20 rounded-xl p-4">
-              <p className="text-sm text-white/70">收益率</p>
-              <p className="text-xl font-bold text-green-300">+12.5%</p>
-            </div>
+          <div className="bg-white/20 rounded-xl p-4">
+            <p className="text-sm text-white/70">综合ROI</p>
+            <p className={`text-xl font-bold ${roi > 0 ? 'text-green-300' : roi < 0 ? 'text-red-300' : 'text-gray-400'}`}>
+              {roi !== 0 ? `${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%` : '--'}
+            </p>
+            {roi !== 0 && (
+              <div className="text-xs text-white/50 mt-3 space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-green-300">资本利得:</span>
+                  <span>{capitalGain >= 0 ? '+' : ''}{capitalGain.toFixed(4)} ETH</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-blue-300">持有收益:</span>
+                  <span>+{holdingIncome.toFixed(4)} ETH</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-red-300">交易成本:</span>
+                  <span>-{transactionCost.toFixed(4)} ETH</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-yellow-300">资金占用:</span>
+                  <span>-{fundOpportunityCost.toFixed(4)} ETH</span>
+                </div>
+                <div className="border-t border-white/20 mt-2 pt-2 flex justify-between">
+                  <span className="text-white/70">净收益:</span>
+                  <span className={`font-medium ${netProfit >= 0 ? 'text-green-300' : 'text-red-300'}`}>
+                    {netProfit >= 0 ? '+' : ''}{netProfit.toFixed(4)} ETH
+                  </span>
+                </div>
+              </div>
+            )}
+            {roi === 0 && (
+              <p className="text-xs text-white/50 mt-1">
+                {!hasShares ? '请先认购房产份额' : !hasMarketData ? '等待二级市场挂单' : '暂无ROI数据'}
+              </p>
+            )}
           </div>
+        </div>
         </div>
       </div>
 
@@ -204,6 +266,11 @@ function Portfolio() {
                     <p className={`text-lg mt-1 ${property.userShare > 0 ? 'text-accent' : 'text-gray-400'}`}>
                       {property.userShare > 0 ? `≈ ${userValue.toFixed(4)} ETH` : '尚未认购'}
                     </p>
+                    {property.userShare > 0 && (
+                      <p className={`text-sm mt-1 ${property.roi > 0 ? 'text-green-500' : property.roi < 0 ? 'text-red-500' : 'text-gray-400'}`}>
+                        ROI: {property.roi !== 0 ? `${property.roi >= 0 ? '+' : ''}${property.roi.toFixed(2)}%` : '--'}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center justify-end space-x-3 mt-4 pt-4 border-t border-border">

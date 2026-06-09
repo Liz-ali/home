@@ -71,12 +71,12 @@ function Header() {
 
   const navItems = [
     { name: '首页', href: '/' },
-    { name: '数字资产', href: '/assets' },
+    { name: '交易市场', href: '/market' },
     { name: '添加资产', href: '/add-property' },
-    { name: '市场资讯', href: '/news' },
+    { name: '合约管理', href: '/admin' },
     { name: '我的持仓', href: '/portfolio' },
     { name: '古韵寻宝', href: '/game' },
-    { name: '合约管理', href: '/admin' },
+    { name: '市场资讯', href: '/news' },
     { name: '系统公告', href: '/notices' },
   ];
 
@@ -87,54 +87,23 @@ function Header() {
   return (
     <header className="bg-primary text-white shadow-lg sticky top-0 z-50 transition-all duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-red-900/30 via-red-800/20 to-red-900/30 border-2 border-red-500/60 flex items-center justify-center transform group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 shadow-xl shadow-red-500/30 hover:shadow-red-500/50 backdrop-blur-sm">
-              <svg viewBox="0 0 50 50" className="w-12 h-12">
-                <defs>
-                  <linearGradient id="jadeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#B22222" />
-                    <stop offset="25%" stopColor="#DC143C" />
-                    <stop offset="50%" stopColor="#FF4444" />
-                    <stop offset="75%" stopColor="#DC143C" />
-                    <stop offset="100%" stopColor="#B22222" />
-                  </linearGradient>
-                  <filter id="glow">
-                    <feGaussianBlur stdDeviation="0.5" result="coloredBlur"/>
-                    <feMerge>
-                      <feMergeNode in="coloredBlur"/>
-                      <feMergeNode in="SourceGraphic"/>
-                    </feMerge>
-                  </filter>
-                </defs>
-                <circle cx="25" cy="25" r="22" fill="none" stroke="url(#jadeGradient)" strokeWidth="2" filter="url(#glow)" />
-                <circle cx="25" cy="25" r="16" fill="none" stroke="url(#jadeGradient)" strokeWidth="1.5" />
-                <circle cx="25" cy="25" r="10" fill="none" stroke="url(#jadeGradient)" strokeWidth="1" />
-                <path d="M25 3 L25 9 M16 25 L22 25 M28 25 L34 25 M25 41 L25 47" stroke="url(#jadeGradient)" strokeWidth="1.5" fill="none" />
-                <path d="M18 6 Q21 3 24 6 M18 10 Q21 7 24 10" stroke="url(#jadeGradient)" strokeWidth="1" fill="none" />
-                <path d="M26 6 Q29 3 32 6 M26 10 Q29 7 32 10" stroke="url(#jadeGradient)" strokeWidth="1" fill="none" />
-                <path d="M6 18 Q3 21 6 24 M9 18 Q6 21 9 24" stroke="url(#jadeGradient)" strokeWidth="1" fill="none" />
-                <path d="M44 18 Q47 21 44 24 M41 18 Q44 21 41 24" stroke="url(#jadeGradient)" strokeWidth="1" fill="none" />
-                <path d="M6 26 Q3 29 6 32 M9 26 Q6 29 9 32" stroke="url(#jadeGradient)" strokeWidth="1" fill="none" />
-                <path d="M44 26 Q47 29 44 32 M41 26 Q44 29 41 32" stroke="url(#jadeGradient)" strokeWidth="1" fill="none" />
-                <path d="M18 44 Q21 47 24 44 M18 40 Q21 43 24 40" stroke="url(#jadeGradient)" strokeWidth="1" fill="none" />
-                <path d="M26 44 Q29 47 32 44 M26 40 Q29 43 32 40" stroke="url(#jadeGradient)" strokeWidth="1" fill="none" />
-                <text x="25" y="22" textAnchor="middle" fill="url(#jadeGradient)" fontSize="8" fontFamily="serif" fontWeight="bold">古</text>
-                <text x="25" y="33" textAnchor="middle" fill="url(#jadeGradient)" fontSize="8" fontFamily="serif" fontWeight="bold">韵</text>
-              </svg>
+        <div className="flex items-center justify-between h-20">
+          <Link to="/" className="flex items-center space-x-4 group flex-shrink-0">
+            <div className="w-40 h-40 flex items-center justify-center">
+              <img src="/src/assets/logo.png" alt="古韵Logo" className="w-36 h-36" />
             </div>
-            <span className="text-xl font-serif font-bold tracking-wider">古韵资产数字化平台</span>
+            <span className="text-2xl font-serif font-bold tracking-wider">古韵资产数字化平台</span>
           </Link>
 
-          <nav className="hidden md:flex items-center space-x-1">
+          <nav className="hidden lg:flex items-center space-x-1 flex-1 justify-center mx-4">
             {navItems.map((item) => (
               <Link
                 key={item.name}
                 to={item.href}
-                className={`px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
+                className={`px-3 py-2 rounded-xl font-medium transition-all duration-300 relative overflow-hidden whitespace-nowrap ${
                   isActive(item.href)
-                    ? 'bg-accent text-primary-light shadow-lg shadow-accent/30'
-                    : 'text-white hover:text-yellow-200 hover:bg-white/10'
+                    ? 'bg-accent text-primary-light shadow-lg shadow-accent/30 transform scale-105'
+                    : 'text-white hover:text-yellow-200 hover:bg-white/10 hover:transform hover:scale-105'
                 }`}
               >
                 {item.name}
@@ -142,47 +111,57 @@ function Header() {
             ))}
           </nav>
 
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-4 flex-shrink-0">
             {account ? (
               <div className="relative">
                 <div
-                  className="flex items-center space-x-2 bg-primary-light px-4 py-2 rounded-full cursor-pointer hover:bg-primary-lighter transition-all duration-300 hover:shadow-lg hover:shadow-accent/20"
+                  className="flex items-center space-x-3 bg-primary-light px-5 py-2.5 rounded-full cursor-pointer hover:bg-primary-lighter transition-all duration-300 hover:shadow-lg hover:shadow-accent/20 border border-white/10 hover:border-white/20"
                   onClick={() => setShowAccountSwitch(!showAccountSwitch)}
                 >
-                  <div className="w-8 h-8 bg-accent rounded-full flex items-center justify-center text-sm font-bold">
+                  <div className="w-10 h-10 bg-accent rounded-full flex items-center justify-center text-base font-bold shadow-lg">
                     {formatAddress(account)[0]}
                   </div>
-                  <span className="text-sm font-medium">{formatAddress(account)}</span>
-                  <svg className="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="flex flex-col">
+                    <span className="text-sm font-medium">{formatAddress(account)}</span>
+                    {balances[account] && (
+                      <span className="text-xs text-yellow-300">{(balances[account] || '0').substring(0, 8)} ETH</span>
+                    )}
+                  </div>
+                  <svg className="w-5 h-5 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                   </svg>
                 </div>
                 
                 {showAccountSwitch && (
-                  <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-2xl py-2 z-50 animate-fade-in">
-                    <div className="px-4 py-2 text-sm text-gray-500 border-b">选择测试账户</div>
+                  <div className="absolute right-0 mt-3 w-80 bg-white rounded-2xl shadow-2xl py-3 z-50 animate-fade-in border border-gray-100">
+                    <div className="px-5 py-3 text-sm text-gray-500 border-b border-gray-100 font-medium">选择测试账户</div>
                     {testAccounts.map((acc, index) => (
                       <button
                         key={acc.address}
                         onClick={() => handleAccountSwitch(index)}
-                        className={`w-full px-4 py-3 text-left hover:bg-gray-100 transition-all duration-200 ${account === acc.address ? 'bg-blue-50' : ''}`}
+                        className={`w-full px-5 py-3.5 text-left hover:bg-gray-50 transition-all duration-200 border-l-4 ${
+                          account === acc.address ? 'bg-blue-50 border-l-accent' : 'border-l-transparent'
+                        }`}
                       >
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-3">
-                            <div className="w-8 h-8 bg-accent/80 rounded-full flex items-center justify-center text-sm font-bold text-white">
+                          <div className="flex items-center space-x-4">
+                            <div className="w-10 h-10 bg-accent/80 rounded-full flex items-center justify-center text-base font-bold text-white shadow-md">
                               {formatAddress(acc.address)[0]}
                             </div>
                             <div>
                               <div className="text-sm font-medium text-gray-900">{formatAddress(acc.address)}</div>
-                              <div className="text-xs text-green-600 font-medium">
+                              <div className="text-xs text-green-600 font-semibold flex items-center">
+                                <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
                                 {(balances[acc.address] || '0').substring(0, 8)} ETH
                               </div>
                             </div>
                           </div>
                           {account === acc.address && (
-                            <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
-                              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                            </svg>
+                            <div className="flex items-center justify-center w-7 h-7 bg-green-100 rounded-full">
+                              <svg className="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                              </svg>
+                            </div>
                           )}
                         </div>
                       </button>
@@ -194,17 +173,17 @@ function Header() {
               <button
                 onClick={handleConnect}
                 disabled={isConnecting}
-                className="bg-accent hover:bg-accent-light px-4 py-2 rounded-full font-medium transition-all duration-300 hover:shadow-lg hover:shadow-accent/30 disabled:opacity-50 disabled:cursor-not-allowed hover:scale-105"
+                className="bg-accent hover:bg-accent-light px-6 py-3 rounded-full font-semibold transition-all duration-300 hover:shadow-lg hover:shadow-accent/30 disabled:opacity-50 disabled:cursor-not-allowed hover:scale-105 shadow-md"
               >
                 {isConnecting ? '连接中...' : '连接账户'}
               </button>
             )}
 
             <button
-              className="md:hidden p-2 rounded-lg hover:bg-white/10 transition-colors"
+              className="lg:hidden p-3 rounded-xl hover:bg-white/10 transition-colors"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 {mobileMenuOpen ? (
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 ) : (
@@ -216,16 +195,16 @@ function Header() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden bg-primary-light rounded-xl mt-2 p-4 animate-slide-down">
-            <nav className="flex flex-col space-y-2">
+          <div className="lg:hidden bg-primary-light/95 backdrop-blur-lg rounded-2xl mt-4 p-6 animate-slide-down border border-white/10 shadow-2xl">
+            <nav className="flex flex-col space-y-3">
               {navItems.map((item) => (
                 <Link
                   key={item.name}
                   to={item.href}
-                  className={`px-4 py-3 rounded-lg font-medium transition-all duration-300 ${
+                  className={`px-6 py-4 rounded-xl font-medium transition-all duration-300 border border-transparent whitespace-nowrap ${
                     isActive(item.href)
-                      ? 'bg-accent text-primary-light'
-                      : 'text-white hover:bg-white/10'
+                      ? 'bg-accent text-primary-light border-accent/30 shadow-lg'
+                      : 'text-white hover:bg-white/10 hover:border-white/20'
                   }`}
                 >
                   {item.name}

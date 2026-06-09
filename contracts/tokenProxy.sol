@@ -42,6 +42,13 @@ contract TokenProxy is ERC20, Ownable {
         return balanceOf(address(this));
     }
 
+    // 检查房产是否活跃
+    function isActive() public view returns (bool) {
+        (bool success, bytes memory data) = templateAddress.staticcall(abi.encodeWithSignature("isActive()"));
+        require(success, "Call failed");
+        return abi.decode(data, (bool));
+    }
+
     // 设置份额 1份额 = 1 wei
     function setShare(uint amount) public payable  { 
         (bool success,) = templateAddress.delegatecall(abi.encodeWithSignature("setShare(address,uint)", msg.sender, amount));
@@ -51,6 +58,12 @@ contract TokenProxy is ERC20, Ownable {
     // 购买份额 1份额 = 1 wei
     function buyShare(address _to) public payable  { 
         (bool success,) = templateAddress.delegatecall(abi.encodeWithSignature("buyShare(address)", _to));
+        require(success,"error");
+    }
+
+    // 赎回份额
+    function redeemShare(uint256 amount) public {
+        (bool success,) = templateAddress.delegatecall(abi.encodeWithSignature("redeemShare(uint256)", amount));
         require(success,"error");
     }
 
