@@ -72,10 +72,13 @@ function NewsList() {
         ))}
       </div>
 
-      <button className="w-full mt-4 py-2 text-primary hover:text-primary-light transition-colors font-medium flex items-center justify-center space-x-2">
+      <a
+        href="/news"
+        className="w-full mt-4 py-2 text-primary hover:text-primary-light transition-colors font-medium flex items-center justify-center space-x-2"
+      >
         <span>查看更多</span>
         <span className="text-sm">→</span>
-      </button>
+      </a>
     </div>
   );
 }

@@ -2,9 +2,9 @@ import Web3 from 'web3';
 import { ethers } from 'ethers';
 
 const CONTRACT_ADDRESSES = {
-  tokenFactory: '0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512',
-  tokenLogic: '0x5FbDB2315678afecb367f032d93F642f64180aa3',
-  marketplace: '0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0',
+  tokenFactory: '0xDC11f7E700A4c898AE5CAddB1082cFfa76512aDD',
+  tokenLogic: '0xD8a5a9b31c3C0232E196d518E89Fd8bF83AcAd43',
+  marketplace: '0x51A1ceB83B83F1985a81C295d1fF28Afef186E02',
 };
 
 const ROI_CONFIG = {

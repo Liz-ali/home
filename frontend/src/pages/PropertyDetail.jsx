@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { connectWallet, getCurrentAccount, getPropertyInfo, buyShare, getWeb3, getCoupons, getPropertyByIdFromChain, redeemShare, getChainTransactionHistory } from '../utils/web3';
 
 const propertyImages = {

@@ -1339,6 +1339,436 @@ export default defineConfig({
 
 ---
 
+#### 5.3.4 二级市场交易集成
+
+曾明伟负责实现前端与Marketplace合约的交互，包括订单创建、购买和取消功能。
+
+##### (1) 创建挂单
+
+```javascript
+export async function createOrder(propertyAddress, shareAmount, pricePerShare) {
+    if (!currentAccount) throw new Error('请先连接账户');
+    if (!web3) throw new Error('Web3未初始化');
+
+    const data = contracts.marketplace.methods
+        .createOrder(propertyAddress, shareAmount, pricePerShare)
+        .encodeABI();
+
+    const nonce = await web3.eth.getTransactionCount(currentAccount);
+    const estimatedGas = await web3.eth.estimateGas({
+        from: currentAccount,
+        to: CONTRACT_ADDRESSES.marketplace,
+        data: data,
+    });
+
+    const account = TEST_ACCOUNTS.find(acc => acc.address === currentAccount);
+    const wallet = new ethers.Wallet(account.privateKey);
+
+    const ethersTx = {
+        to: CONTRACT_ADDRESSES.marketplace,
+        data: data,
+        value: 0,
+        gasLimit: BigInt(Number(estimatedGas) + 100000),
+        nonce: BigInt(nonce),
+        chainId: BigInt(await web3.eth.net.getId()),
+        maxFeePerGas: ethers.parseUnits('20', 'gwei'),
+        maxPriorityFeePerGas: ethers.parseUnits('5', 'gwei'),
+    };
+
+    const signedTx = await wallet.signTransaction(ethersTx);
+    const tx = await web3.eth.sendSignedTransaction(signedTx);
+    return tx;
+}
+```
+
+**技术要点**：
+- ✅ 订单数据编码：将订单参数编码为ABI字节数据
+- ✅ Gas估算：预估交易Gas消耗
+- ✅ 交易签名：使用ethers.js签名交易
+- ✅ 交易广播：发送签名后的交易到区块链
+
+##### (2) 购买订单
+
+```javascript
+export async function buyOrder(orderId) {
+    if (!currentAccount) throw new Error('请先连接账户');
+    if (!web3) throw new Error('Web3未初始化');
+
+    const order = await contracts.marketplace.methods.orders(orderId).call();
+    const shareAmount = parseInt(order.shareAmount);
+    const pricePerShare = parseInt(order.pricePerShare);
+    const totalPrice = BigInt(shareAmount) * BigInt(pricePerShare);
+
+    const data = contracts.marketplace.methods.buyOrder(orderId).encodeABI();
+
+    const nonce = await web3.eth.getTransactionCount(currentAccount);
+    const estimatedGas = await web3.eth.estimateGas({
+        from: currentAccount,
+        to: CONTRACT_ADDRESSES.marketplace,
+        data: data,
+        value: totalPrice.toString(),
+    });
+
+    const account = TEST_ACCOUNTS.find(acc => acc.address === currentAccount);
+    const wallet = new ethers.Wallet(account.privateKey);
+
+    const ethersTx = {
+        to: CONTRACT_ADDRESSES.marketplace,
+        data: data,
+        value: totalPrice,
+        gasLimit: BigInt(Number(estimatedGas) + 100000),
+        nonce: BigInt(nonce),
+        chainId: BigInt(await web3.eth.net.getId()),
+        maxFeePerGas: ethers.parseUnits('20', 'gwei'),
+        maxPriorityFeePerGas: ethers.parseUnits('5', 'gwei'),
+    };
+
+    const signedTx = await wallet.signTransaction(ethersTx);
+    const tx = await web3.eth.sendSignedTransaction(signedTx);
+    return tx;
+}
+```
+
+**技术要点**：
+- ✅ 订单查询：先获取订单详情计算总价
+- ✅ ETH支付：携带足够ETH购买订单
+- ✅ 原子交易：订单成交后自动转移代币和ETH
+
+##### (3) 获取挂单列表
+
+```javascript
+export async function getActiveOrders() {
+    if (!contracts.marketplace) return [];
+
+    const orders = await contracts.marketplace.methods.getActiveOrders().call();
+    return orders.map(order => ({
+        orderId: parseInt(order.orderId),
+        seller: order.seller,
+        propertyAddress: order.propertyAddress,
+        shareAmount: parseInt(order.shareAmount),
+        pricePerShare: parseInt(order.pricePerShare),
+        isActive: order.isActive,
+        createdAt: parseInt(order.createdAt),
+    })).filter(order => !isNaN(order.orderId) && order.isActive);
+}
+```
+
+**技术要点**：
+- ✅ 数据解析：将原始数据转换为可读格式
+- ✅ 数据过滤：只返回有效订单
+- ✅ 类型转换：将BigInt转换为Number
+
+---
+
+#### 5.3.5 网络切换监听与自动重连
+
+曾明伟实现了完善的网络切换监听机制，确保应用在网络切换时能自动重新初始化。
+
+```javascript
+export function setNetworkChangeCallback(callback) {
+    networkChangeCallback = callback;
+}
+
+export async function initWeb3(accountIndex = 0) {
+    try {
+        let useLocalNode = false;
+        
+        if (window.ethereum) {
+            try {
+                web3 = new Web3(window.ethereum);
+                
+                // 监听账户切换
+                window.ethereum.on('accountsChanged', async (accounts) => {
+                    console.log('账户已切换:', accounts);
+                    if (accounts.length > 0) {
+                        currentAccount = accounts[0];
+                        if (accountChangeCallback) {
+                            accountChangeCallback(currentAccount);
+                        }
+                    }
+                });
+                
+                // 监听网络切换
+                window.ethereum.on('chainChanged', async (chainId) => {
+                    console.log('网络已切换:', chainId);
+                    const newNetworkId = parseInt(chainId, 16);
+                    currentNetworkId = newNetworkId;
+                    
+                    if (networkChangeCallback) {
+                        networkChangeCallback(newNetworkId);
+                    }
+                    
+                    // 自动重新初始化合约
+                    await initContracts();
+                    
+                    if (accountChangeCallback && currentAccount) {
+                        accountChangeCallback(currentAccount);
+                    }
+                });
+                
+                await window.ethereum.enable();
+                const accounts = await web3.eth.getAccounts();
+                if (accounts.length > 0) {
+                    currentAccount = accounts[0];
+                }
+                
+                // 检查网络是否为本地网络
+                const networkId = await web3.eth.net.getId();
+                if (networkId !== 31337) {
+                    console.log(`当前网络 ${networkId} 不是本地网络，切换到本地节点`);
+                    useLocalNode = true;
+                }
+            } catch (error) {
+                console.log('MetaMask连接失败，使用本地节点:', error.message);
+                useLocalNode = true;
+            }
+        } else {
+            useLocalNode = true;
+        }
+        
+        // 使用本地节点
+        if (useLocalNode) {
+            web3 = new Web3(new Web3.providers.HttpProvider(LOCAL_NODE_URL));
+            currentAccount = TEST_ACCOUNTS[accountIndex].address;
+        }
+        
+        const networkId = await web3.eth.net.getId();
+        currentNetworkId = networkId;
+        console.log('连接到网络:', networkId);
+        
+        await initContracts();
+        
+        if (accountChangeCallback) {
+            accountChangeCallback(currentAccount);
+        }
+        
+        if (networkChangeCallback) {
+            networkChangeCallback(networkId);
+        }
+        
+        return { success: true, account: currentAccount, networkId };
+    } catch (error) {
+        console.error('Web3初始化失败:', error);
+        return { success: false, error: error.message };
+    }
+}
+```
+
+**技术要点**：
+- ✅ 账户切换监听：自动更新当前账户
+- ✅ 网络切换监听：自动重新初始化合约
+- ✅ 网络检测：自动切换到本地节点（开发环境）
+- ✅ 回调机制：通知上层组件状态变化
+
+---
+
+#### 5.3.6 测试账户余额监控
+
+曾明伟实现了测试账户余额监控功能，支持快速切换测试账户并显示余额。
+
+```javascript
+const TEST_ACCOUNTS = [
+    { address: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266', privateKey: '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' },
+    { address: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', privateKey: '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d' },
+];
+
+export function getTestAccounts() {
+    return TEST_ACCOUNTS;
+}
+
+export async function getBalance(address) {
+    if (!web3) return '0';
+    try {
+        const balance = await web3.eth.getBalance(address);
+        return web3.utils.fromWei(balance, 'ether');
+    } catch (error) {
+        console.error('获取余额失败:', error);
+        return '0';
+    }
+}
+
+export async function connectWallet(accountIndex = 0) {
+    try {
+        if (!web3) {
+            await initWeb3(accountIndex);
+        } else {
+            currentAccount = TEST_ACCOUNTS[accountIndex].address;
+            
+            const balance = await web3.eth.getBalance(currentAccount);
+            console.log('账户切换:', currentAccount, '余额:', web3.utils.fromWei(balance, 'ether'), 'ETH');
+            
+            if (accountChangeCallback) {
+                accountChangeCallback(currentAccount);
+            }
+        }
+        
+        return { success: true, account: currentAccount };
+    } catch (error) {
+        console.error('切换账户失败:', error);
+        return { success: false, error: error.message };
+    }
+}
+```
+
+**技术要点**：
+- ✅ 测试账户管理：内置多个测试账户
+- ✅ 余额查询：实时获取账户ETH余额
+- ✅ 账户切换：支持快速切换测试账户
+- ✅ 回调通知：账户切换时通知上层组件
+
+---
+
+#### 5.3.7 错误处理与异常机制
+
+曾明伟实现了完善的错误处理机制，确保交易失败时能正确处理。
+
+```javascript
+export async function buyShare(propertyAddress, amount, options = {}) {
+    if (!currentAccount) throw new Error('请先连接账户');
+    if (!web3) throw new Error('Web3未初始化');
+
+    try {
+        console.log('=== buyShare 调试 ===');
+        console.log('当前账户:', currentAccount);
+        console.log('房产合约地址:', propertyAddress);
+        console.log('购买数量:', amount);
+
+        const contract = new web3.eth.Contract(TOKEN_PROXY_ABI, propertyAddress);
+        const data = contract.methods.buyShare(currentAccount).encodeABI();
+        
+        const nonce = await web3.eth.getTransactionCount(currentAccount);
+        const valueInWei = options.value ? web3.utils.toWei(options.value, 'ether') : '0';
+        
+        const estimatedGas = await web3.eth.estimateGas({
+            from: currentAccount,
+            to: propertyAddress,
+            data: data,
+            value: valueInWei,
+        });
+        
+        const account = TEST_ACCOUNTS.find(acc => acc.address === currentAccount);
+        if (!account) {
+            throw new Error('找不到账户私钥');
+        }
+        
+        const wallet = new ethers.Wallet(account.privateKey);
+        
+        const ethersTx = {
+            to: propertyAddress,
+            data: data,
+            value: options.value ? ethers.parseEther(options.value) : 0,
+            gasLimit: BigInt(Number(estimatedGas) + 100000),
+            nonce: BigInt(nonce),
+            chainId: BigInt(await web3.eth.net.getId()),
+            maxFeePerGas: ethers.parseUnits('20', 'gwei'),
+            maxPriorityFeePerGas: ethers.parseUnits('5', 'gwei'),
+        };
+        
+        const signedTx = await wallet.signTransaction(ethersTx);
+        const tx = await web3.eth.sendSignedTransaction(signedTx);
+        
+        return tx;
+    } catch (error) {
+        console.error('=== buyShare 错误 ===');
+        console.error('错误类型:', typeof error);
+        console.error('错误消息:', error.message);
+        console.error('错误代码:', error.code);
+        console.error('错误数据:', error.data);
+        if (error.response) {
+            console.error('响应数据:', error.response);
+        }
+        throw new Error('购买失败: ' + (error.message || '未知错误'));
+    }
+}
+```
+
+**技术要点**：
+- ✅ 参数验证：检查账户和Web3状态
+- ✅ 日志记录：详细的调试日志
+- ✅ 异常捕获：捕获并记录所有错误
+- ✅ 错误传播：将错误信息向上传播
+- ✅ 错误格式化：提供清晰的错误消息
+
+---
+
+#### 5.3.8 本地存储数据管理
+
+曾明伟实现了基于localStorage的数据持久化管理，包括用户持仓、认购券和交易记录。
+
+##### (1) 用户持仓管理
+
+```javascript
+export function getUserPortfolio() {
+    const saved = localStorage.getItem('userPortfolio');
+    if (saved) {
+        return JSON.parse(saved);
+    }
+    // 默认持仓数据
+    const initialPortfolio = {
+        FR001: { amount: 100, propertyAddress: '北京·南锣鼓巷四合院', ... },
+        FR002: { amount: 50, propertyAddress: '苏州·留园景观房', ... },
+    };
+    localStorage.setItem('userPortfolio', JSON.stringify(initialPortfolio));
+    return initialPortfolio;
+}
+
+export function updateUserPortfolio(propertyId, amountChange, propertyData, keepIfZero = false) {
+    const portfolio = getUserPortfolio();
+    const currentItem = portfolio[propertyId];
+    const currentAmount = currentItem ? currentItem.amount : 0;
+    const newAmount = Math.max(0, currentAmount + amountChange);
+    
+    if (newAmount > 0 || keepIfZero) {
+        portfolio[propertyId] = {
+            amount: newAmount,
+            ...propertyData
+        };
+    } else {
+        delete portfolio[propertyId];
+    }
+    
+    localStorage.setItem('userPortfolio', JSON.stringify(portfolio));
+    return portfolio;
+}
+```
+
+**技术要点**：
+- ✅ 数据持久化：使用localStorage保存数据
+- ✅ 默认数据：提供初始持仓数据
+- ✅ 增量更新：支持增量修改持仓
+- ✅ 数据清理：自动清理零持仓
+
+##### (2) 认购券系统
+
+```javascript
+export function getCoupons() {
+    const saved = localStorage.getItem('gameCoupons');
+    return saved ? parseInt(saved) : 0;
+}
+
+export function addCoupons(count) {
+    const current = getCoupons();
+    const newCount = current + count;
+    localStorage.setItem('gameCoupons', newCount.toString());
+    return newCount;
+}
+
+export function useCoupon() {
+    const current = getCoupons();
+    if (current <= 0) return false;
+    const newCount = current - 1;
+    localStorage.setItem('gameCoupons', newCount.toString());
+    return true;
+}
+```
+
+**技术要点**：
+- ✅ 认购券获取：从游戏中获得认购券
+- ✅ 认购券使用：购买份额时抵扣ETH
+- ✅ 数量验证：确保有足够的认购券
+
+---
+
 ## 🔧 技术栈总览
 
 ### 6.1 后端/区块链层
